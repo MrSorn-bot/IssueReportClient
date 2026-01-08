@@ -1,20 +1,48 @@
-import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { StatusBar } from "expo-status-bar";
+import { MainNavigators } from "./src/navigates";
+import { Text } from "react-native";
+import { useFonts } from "expo-font";
+import { Provider } from "react-redux";
+import store from "./src/redux/store";
+import { DefaultTheme, PaperProvider } from "react-native-paper";
+import FlashMessage from "react-native-flash-message";
+import { NavigationContainer } from "@react-navigation/native";
+import StackNavigation from "./src/navigates/StackNavigation"; // เรียกตัว Stack
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    "Poppins-Regular": require("./assets/fonts/Poppins-Regular.ttf"),
+    "Poppins-Light": require("./assets/fonts/Poppins-Light.ttf"),
+    "Poppins-Bold": require("./assets/fonts/Poppins-Bold.ttf"),
+    "Poppins-Medium": require("./assets/fonts/Poppins-Medium.ttf"),
+    "Poppins-ExtraBold": require("./assets/fonts/Poppins-ExtraBold.ttf"),
+    "Poppins-SemiBold": require("./assets/fonts/Poppins-SemiBold.ttf"),
+    "Poppins-BlackItalic": require("./assets/fonts/Poppins-BlackItalic.ttf"),
+    "Poppins-Italic": require("./assets/fonts/Poppins-Italic.ttf"),
+  });
+
+  if (!fontsLoaded && !fontError) {
+    return <Text>Font loading...</Text>;
+  }
+
+  const theme = {
+    ...DefaultTheme,
+    colors: {
+      ...DefaultTheme.colors,
+      primary: "tomato",
+      secondary: "yellow",
+    },
+  };
+
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <Provider store={store}>
+      <PaperProvider theme={theme}>
+        <NavigationContainer>
+           <StackNavigation />
+        </NavigationContainer>
+        <FlashMessage position="bottom" />
+        <StatusBar style="dark" />
+      </PaperProvider>
+    </Provider>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
