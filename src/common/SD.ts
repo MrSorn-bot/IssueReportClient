@@ -14,9 +14,9 @@ export const IOS = Platform.OS === 'ios';
 // Roles (บทบาท)
 // =========================
 export const SD_Roles = {
-  ADMIN: "Admin",
-  ENGINEER: "Engineer",   // หรือ Technician (เช็คให้ตรงกับ Database)
-  PERSONNEL: "Personnel",
+  ADMIN: "admin",
+  ENGINEER: "engineer",   // หรือ Technician (เช็คให้ตรงกับ Database)
+  PERSONNEL: "personnel",
 };
 
 // =========================

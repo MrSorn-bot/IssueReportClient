@@ -22,6 +22,7 @@ import { apiResponse, userModel } from "../../interfaces";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { jwtDecode } from "jwt-decode";
 import { setLoggedInUser } from "../../redux/userAuthSlice";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Login() {
   const [loading, setLoading] = useState(false);
@@ -43,75 +44,77 @@ export default function Login() {
     console.log("Attempting login with:", userInput.email);
 
     try {
-      const response: apiResponse = await loginUser({
+      // ใช้ any เพื่อความยืดหยุ่นในการแกะข้อมูล response
+      const response: any = await loginUser({
         email: userInput.email, 
         password: userInput.password,
       });
 
-      console.log("Login Response:", response);
+      console.log("Login Response Data:", response);
 
       // --- กรณี Login สำเร็จ ---
-      if (response.data) {
+      // เช็คว่ามี data และ isSuccess เป็น true
+      if (response.data && response.data.isSuccess) {
         
-        // ใช้ any เพื่อข้าม Type check ชั่วคราว
-        const result: any = response.data; 
+        // ✅ [จุดที่แก้ไข]: ต้องเจาะเข้าไปที่ .result ก่อนถึงจะเจอ token
+        // โครงสร้าง: response.data (RTK) -> result (API Model) -> token
+        const apiResult = response.data.result; 
 
-        if (!result || !result.token) {
-          throw new Error("Token not found in response");
+        if (!apiResult || !apiResult.token) {
+          throw new Error("Token not found inside response.data.result");
         }
 
-        const { token } = result;
+        const { token } = apiResult;
+        
+        // บันทึก Token
         await AsyncStorage.setItem("token", token);
+        console.log("Token Saved");
 
-// ... (ส่วน Decode Token)
+        // Decode Token
         const decoded: any = jwtDecode(token);
         console.log("Decoded Token:", decoded);
 
-        // ✅ แก้ไขการ Map ID: เพิ่ม decoded.nameid เข้าไป
         const userDetails: userModel = {
           firstName: decoded.firstName || decoded.given_name || "", 
           lastName: decoded.lastName || decoded.family_name || "",
-          
-          // 👇 จุดที่แก้: Token ของ .NET มักใช้ชื่อ 'nameid'
           id: decoded.nameid || decoded.sub || decoded.id || "", 
-          
           email: decoded.email || "",
           role: decoded.role || "",
         };
         
         dispatch(setLoggedInUser(userDetails));
-        // ...
 
-        // ✅ บังคับไปหน้า Profile
         console.log("Navigating to Profile...");
         navigate("MainTabs", { screen: "PROFILE" });
 
       } 
-      // --- กรณี Login ไม่สำเร็จ (รหัสผิด / หา User ไม่เจอ) ---
-      else if (response.error) {
-        console.log("Login Error Object:", response.error);
+      // --- กรณี Login ไม่สำเร็จ (หรือ Backend ตอบกลับ Error) ---
+      else {
+        console.log("Login Error Object:", response.error || response.data);
 
-        const errorObj = response.error as any;
+        // พยายามดึง Error Message ออกมา
         let errorMsg = "Login Failed";
-
-        // Logic การดึง Error Message
-        if (errorObj.data?.errors) {
-          const firstKey = Object.keys(errorObj.data.errors)[0];
-          if (firstKey && errorObj.data.errors[firstKey]) {
-            errorMsg = errorObj.data.errors[firstKey][0]; 
-          }
+        
+        // กรณี RTK Query Error (เช่น Network Error)
+        if (response.error) {
+           const errData = response.error.data;
+           if (errData) {
+               if (errData.errorMessages && errData.errorMessages.length > 0) {
+                   errorMsg = errData.errorMessages[0];
+               } else if (errData.message) {
+                   errorMsg = errData.message;
+               }
+           }
         } 
-        else if (errorObj.data?.errorMessages?.[0]) {
-          errorMsg = errorObj.data.errorMessages[0];
-        } 
-        else if (errorObj.data?.message) {
-          errorMsg = errorObj.data.message;
-        }
-        else if (errorObj.error) {
-          errorMsg = errorObj.error;
+        // กรณี Backend ตอบ 200 แต่ isSuccess = false
+        else if (response.data && !response.data.isSuccess) {
+            if (response.data.errorMessages && response.data.errorMessages.length > 0) {
+                errorMsg = response.data.errorMessages[0];
+            } else if (response.data.message) { // กรณีที่คุณใส่ message ใน ApiResponse (ตามที่แก้ล่าสุด)
+                errorMsg = response.data.message; 
+            }
         }
 
-        // แจ้งเตือน
         showMessage({
           message: errorMsg,
           type: "warning",
@@ -125,22 +128,21 @@ export default function Login() {
       console.error("Critical Login Error:", error);
       Alert.alert("Error", "Something went wrong during login.");
     } finally {
-      // ✅ บรรทัดนี้สำคัญมาก จะทำให้หยุดหมุนไม่ว่าจะเกิดอะไรขึ้น
       setLoading(false);
     }
   };
 
   const initialData: loginDto = {
-    email: "users10@user", 
+    email: "s@a", 
     password: "123",
   };
 
   return (
     <ScrollView>
+      <SafeAreaView>
       <View style={{ marginHorizontal: 20 }}>
-        {/* ปุ่ม Back */}
-       // แบบส่ง Object ตามที่ Error แนะนำ
-<BackBtn onPress={() => navigate({ name: "MainTabs" } as never)} />
+        
+        <BackBtn onPress={() => navigate({ name: "MainTabs" } as never)} />
         
         <Image source={require("../../Images/bk.png")} style={styles.cover} />
 
@@ -246,6 +248,7 @@ export default function Login() {
           )}
         </Formik>
       </View>
+</SafeAreaView>
     </ScrollView>
   );
 }

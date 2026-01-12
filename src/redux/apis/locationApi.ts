@@ -1,16 +1,9 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import { baseUrlAPI } from "../../common/SD";
-import { apiResponse } from "../../interfaces"; // ✅ Import apiResponse มาใช้
+import { apiResponse } from "../../interfaces"; // ✅ ต้องแน่ใจว่า Interface นี้ถูกแก้แล้ว
+import { LocationCreateDto } from "../../interfaces/dto/LocationDto/LocationCreateDto";
+import { LocationUpdateDto } from "../../interfaces/dto/LocationDto/LocationUpdateDto";
 
-// DTOs สำหรับส่งข้อมูลไป Backend (Request Body)
-interface LocationCreateDto {
-  name: string;
-}
-
-interface LocationUpdateDto {
-  id: number;
-  name: string;
-}
 
 const locationApi = createApi({
   reducerPath: "locationApi",
@@ -21,7 +14,6 @@ const locationApi = createApi({
 
   endpoints: (builder) => ({
     // 1. GET ALL
-    // Return Type เปลี่ยนเป็น apiResponse
     getLocations: builder.query<apiResponse, void>({
       query: () => ({
         url: "Location",
@@ -50,9 +42,10 @@ const locationApi = createApi({
     }),
 
     // 4. UPDATE
+    // Backend C# ของคุณรับ ID ใน Body ดังนั้น URL ใช้แค่ "Location" ถูกแล้วครับ
     updateLocation: builder.mutation<apiResponse, LocationUpdateDto>({
       query: (data) => ({
-        url: "Location",
+        url: "Location", 
         method: "PUT",
         body: data,
       }),

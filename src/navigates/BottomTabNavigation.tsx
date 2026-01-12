@@ -8,6 +8,9 @@ import { RootState } from "../redux/store";
 // Import Screen ตรงๆ เพื่อแก้ปัญหา Profile โชว์ Home
 import HomeScreen from "../screen/HomeScreen";
 import ProfileScreen from "../screen/ProfileScreen";
+import AdminIssueListScreen from "../screen/Issue/AdminIssueListScreen";
+import IssueReportScreen from "../screen/Issue/UserIssueHomeScreen";
+import UserIssueHomeScreen from "../screen/Issue/UserIssueHomeScreen";
 
 const Tab = createBottomTabNavigator();
 
@@ -21,8 +24,9 @@ export default function BottomTabNavigation() {
         screenOptions={({ route }) => ({
           tabBarIcon: ({ color, size }) => {
             let iconName: any;
-            if (route.name === "HOME") iconName = "home";
-            else if (route.name === "PROFILE") iconName = "person";
+            if (route.name === "หน้าหลัก") iconName = "home";
+            if (route.name === "แจ้งปัญหา") iconName = "alert-circle-outline";
+            else if (route.name === "โปรไฟล์") iconName = "person";
             return <Ionicons name={iconName} size={size} color={color} />;
           },
           tabBarActiveTintColor: "tomato",
@@ -30,10 +34,12 @@ export default function BottomTabNavigation() {
           headerShown: false,
         })}
       >
-        <Tab.Screen name="HOME" component={HomeScreen} />
+        <Tab.Screen name="หน้าหลัก" component={HomeScreen} />
         
         {/* ใส่ Logic เช็ค User แบบโปรเจกต์เก่าได้ตรงนี้ */}
-        <Tab.Screen name="PROFILE" component={ProfileScreen} />
+        <Tab.Screen name="แจ้งปัญหา" component={UserIssueHomeScreen} />
+
+        <Tab.Screen name="โปรไฟล์" component={ProfileScreen} />
       </Tab.Navigator>
     </View>
   );
@@ -44,5 +50,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#fff",
     justifyContent: "center",
+
   },
 });
