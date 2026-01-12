@@ -11,6 +11,7 @@ import { useSelector } from 'react-redux';
 import IssueCard from '../../components/issue/IssueCard';
 import { useGetMyIssuesQuery, useDeleteIssueMutation } from '../../redux/apis/issueApi';
 import { RootState } from '../../redux/store';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function UserIssueHomeScreen({ navigation }: any) {
   
@@ -48,6 +49,7 @@ export default function UserIssueHomeScreen({ navigation }: any) {
   };
 
   const ListHeader = () => (
+    <SafeAreaView>
     <View style={styles.headerContainer}>
       <Text style={styles.welcomeText}>สวัสดี, ต้องการความช่วยเหลือเรื่องอะไร?</Text>
       
@@ -75,6 +77,7 @@ export default function UserIssueHomeScreen({ navigation }: any) {
         </TouchableOpacity>
       </View>
     </View>
+    </SafeAreaView>
   );
 
   if (!isAuthenticated) {
