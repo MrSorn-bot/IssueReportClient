@@ -24,5 +24,17 @@ export type RootStackParamList = {
   IssueHistoryScreen: undefined; // ✅ เพิ่ม
   AdminDashboardScreen: undefined; // ✅ เพิ่ม
   AdminIssueDetailScreen: { id: number }; // ✅ เพิ่ม
-
+MapPickerScreen: {
+    initialLat?: number;      // แก้จาก latitude เป็น initialLat
+    initialLng?: number;      // แก้จาก longitude เป็น initialLng
+    onSelectLocation: (coords: { latitude: number; longitude: number }) => void; // แก้ชื่อให้ตรง
+  };
+  // ใน RootStackParamList
+LocationSelectionMapScreen: {
+    onSelect: (locationId: number) => void;
+};
+EngineerDashboardScreen: undefined; // ✅ เพิ่มบรรทัดนี้
+UserListScreen: undefined;
+UserCreateUpdateScreen: { userId?: string };
+TechnicianDetailScreen: { id: string };
 };

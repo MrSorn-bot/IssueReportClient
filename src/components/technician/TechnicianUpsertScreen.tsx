@@ -7,7 +7,8 @@ import {
   Image,
   ScrollView,
   StyleSheet,
-  Platform
+  Platform,
+  Alert
 } from "react-native";
 import React, { useEffect, useState } from "react";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
@@ -32,6 +33,7 @@ import {
   useCreateTechnicianMutation,
   useUpdateTechnicianMutation,
   useGetTechnicianByIdQuery,
+  useGetTechniciansQuery, // ✅ 1. เพิ่มเพื่อดึงข้อมูลช่างทั้งหมดมาเช็ค
 } from "../../redux/apis/technicianApi";
 import { useGetActiveDepartmentsQuery } from "../../redux/apis/departmentApi";
 import { useGetUsersQuery } from "../../redux/apis/userApi";
@@ -67,16 +69,28 @@ export default function TechnicianUpsertScreen() {
   // 2. ดึงแผนก (Department)
   const { data: deptData } = useGetActiveDepartmentsQuery(undefined);
   
-  // 3. ดึงรายชื่อ User ทั้งหมด (เฉพาะตอน Create เพื่อเอามาใส่ Dropdown)
+  // 3. ดึงรายชื่อ User ทั้งหมด (เฉพาะตอน Create)
   const { data: usersData, isLoading: isUsersLoading } = useGetUsersQuery(undefined, { skip: !!userIdParam });
+
+  // ✅ 4. ดึงรายชื่อ Technician ทั้งหมดมาเพื่อเช็คซ้ำ
+  const { data: allTechniciansData } = useGetTechniciansQuery(undefined, { skip: !!userIdParam });
 
   const departments = deptData?.result || [];
   
-  // แปลงข้อมูล User สำหรับ Dropdown
-  const userOptions = usersData?.result?.map((u: any) => ({
-      label: `${u.email} (${u.firstName || 'No Name'})`,
-      value: u.id
-  })) || [];
+  // ✅ 5. Logic กรอง User: แสดงเฉพาะคนที่ไม่ใช่ช่าง
+  const userOptions = React.useMemo(() => {
+    if (!usersData?.result) return [];
+
+    // สร้าง Set ของ userId ที่เป็นช่างอยู่แล้ว
+    const existingTechnicianIds = new Set(allTechniciansData?.result?.map((t: any) => t.userId));
+
+    return usersData.result
+        .filter((u: any) => !existingTechnicianIds.has(u.id)) // กรองออกถ้าเป็นช่างแล้ว
+        .map((u: any) => ({
+            label: `${u.email} (${u.firstName || 'No Name'})`,
+            value: u.id
+        }));
+  }, [usersData, allTechniciansData]);
 
   // Initial Values
   const [initialValues, setInitialValues] = useState({
@@ -108,17 +122,13 @@ export default function TechnicianUpsertScreen() {
   // Handle Pick Image
   const pickImage = async () => {
    let result = await ImagePicker.launchImageLibraryAsync({
-      // เปลี่ยนจาก MediaTypeOptions เป็น MediaType เฉยๆ
-      mediaTypes: ['images', 'videos'],
+      mediaTypes: ['images', 'videos'], // ใช้แบบใหม่ตาม Expo ล่าสุด
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.7,
     });
     if (!result.canceled) setImageUri(result.assets[0].uri);
   };
-
-  // Handle Submit
- // ... imports
 
   const handleOnSubmit = async (values: any) => {
     try {
@@ -141,7 +151,6 @@ export default function TechnicianUpsertScreen() {
         const fileName = imageUri.split("/").pop();
         const fileType = fileName?.split(".").pop();
         
-        // ⚠️ Key ต้องเป็น "Image" ตาม Backend
         formData.append("Image", { 
           uri: imageUri,
           name: fileName,
@@ -149,7 +158,7 @@ export default function TechnicianUpsertScreen() {
         } as any);
       }
 
-      console.log("🚀 Sending FormData:", formData); // เช็คข้อมูลก่อนส่ง
+      console.log("🚀 Sending FormData:", formData);
 
       let res: any;
       if (userIdParam) {
@@ -158,29 +167,22 @@ export default function TechnicianUpsertScreen() {
         res = await createTechnician(formData);
       }
 
-      console.log("📥 API Response:", JSON.stringify(res, null, 2)); // ⚠️ ดู Log นี้ใน Terminal
+      console.log("📥 API Response:", JSON.stringify(res, null, 2));
 
-      // ✅ ตรวจสอบผลลัพธ์ (รองรับทั้ง Success และ Error)
       if (res.data && res.data.isSuccess) {
         showMessage({ message: "Save Successfully", type: "success" });
         navigation.goBack();
       } else {
-        // 🔍 ดึงข้อความ Error จากหลายๆ ที่ที่เป็นไปได้
         let errorMsg = "Operation Failed";
 
         if (res.data && res.data.errorMessages && res.data.errorMessages.length > 0) {
-            // 1. Error จาก API Response ปกติ (200 OK แต่ isSuccess = false)
             errorMsg = res.data.errorMessages[0];
         } else if (res.error) {
-            // 2. Error จาก HTTP Status Code (เช่น 400, 500)
             if (res.error.data && res.error.data.errorMessages) {
-                // กรณี Backend ส่ง errorMessages กลับมาใน 400/500
                 errorMsg = res.error.data.errorMessages[0];
             } else if (res.error.data && typeof res.error.data === "string") {
-                // กรณีส่ง text ล้วนๆ
                 errorMsg = res.error.data;
             } else if (res.error.data && res.error.data.title) {
-                // กรณี Validation Error มาตรฐานของ .NET
                 errorMsg = res.error.data.title; 
             }
         }
@@ -241,7 +243,7 @@ export default function TechnicianUpsertScreen() {
                             selectedTextStyle={styles.selectedTextStyle}
                             inputSearchStyle={styles.inputSearchStyle}
                             iconStyle={styles.iconStyle}
-                            data={userOptions}
+                            data={userOptions} // ✅ ใช้ข้อมูลที่กรองแล้ว
                             search
                             maxHeight={300}
                             labelField="label"

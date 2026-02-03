@@ -14,16 +14,17 @@ import IssueDetailScreen from "../components/issue/IssueDetailScreen";
 import IssueHistoryScreen from "../components/issue/IssueHistoryScreen";
 import AdminDashboardScreen from "../components/profile/AdminDashboardScreen";
 import AdminIssueDetailScreen from "../components/issue/AdminIssueDetailScreen";
-// Import หน้าจอต่างๆ
+import MapPickerScreen from "../components/map/MapPickerScreen";
+import EngineerDashboardScreen from "../components/profile/EngineerDashboardScreen";
+import UserListScreen from "../screen/User/UserListScreen";
 import { Login, Register } from "../components/profile";
-
-// ✅ 1. Import หน้า Admin (แก้ path ให้ตรงกับที่คุณเก็บไฟล์ไว้)
 import LocationListScreen from "../screen/Location/LocationListScreen";
-
-// Import Tab Navigation
 import BottomTabNavigation from "./BottomTabNavigation";
 import DepartmentUpsertScreen from "../components/department/DepartmentUpsertScreen";
 import AdminIssueListScreen from "../screen/Issue/AdminIssueListScreen";
+import LocationSelectionMapScreen from "../components/map/LocationSelectionMapScreen";
+import UserCreateUpdateScreen from "../components/user/UserCreateUpdateScreen";
+import TechnicianDetailScreen from "../components/technician/TechnicianDetailScreen";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -128,6 +129,36 @@ export default function StackNavigation() {
     name="AdminIssueDetailScreen" 
     component={AdminIssueDetailScreen} 
     options={{ title: 'รายละเอียดงาน' }} 
+/>
+<Stack.Screen 
+    name="MapPickerScreen" 
+    component={MapPickerScreen} 
+    options={{ title: 'เลือกพิกัด' }} 
+/>
+<Stack.Screen 
+    name="LocationSelectionMapScreen" 
+    component={LocationSelectionMapScreen} 
+    options={{ title: 'เลือกพิกัด' }} 
+/>
+<Stack.Screen 
+    name="EngineerDashboardScreen" 
+    component={EngineerDashboardScreen} 
+    options={{ headerShown: false }} 
+/>
+<Stack.Screen 
+    name="UserListScreen" 
+    component={UserListScreen} 
+    options={{ headerShown: false }} 
+/>
+<Stack.Screen 
+    name="UserCreateUpdateScreen" 
+    component={UserCreateUpdateScreen} 
+    options={{ headerShown: false }} 
+/>
+<Stack.Screen 
+    name="TechnicianDetailScreen" 
+    component={TechnicianDetailScreen} 
+    options={{ headerShown: false }} 
 />
       </Stack.Navigator>
     </GestureHandlerRootView>

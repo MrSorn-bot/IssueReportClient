@@ -29,6 +29,8 @@ import locationApi from "../redux/apis/locationApi";
 
 export default function ProfileScreen() {
   const dispatch = useDispatch();
+  
+  // หมายเหตุ: อย่าลืมเพิ่ม EngineerDashboardScreen ลงใน RootStackParamList ในไฟล์ typeRootStack.ts ด้วยนะครับ
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
@@ -68,7 +70,7 @@ export default function ProfileScreen() {
 
   // ✅ ฟังก์ชันสำหรับเรนเดอร์เมนูตาม Role
   const renderRoleBasedMenu = () => {
-    const role = userData.role; // สมมติว่า role คือ "Admin", "Technician", "User"
+    const role = userData.role; 
 
     return (
       <>
@@ -80,49 +82,43 @@ export default function ProfileScreen() {
             <Text style={{ marginLeft: 20, marginBottom: 10, color: '#999', fontSize: 12 }}>
               Management (Admin)
             </Text>
-                        <TouchableOpacity onPress={() => navigation.navigate("AdminDashboardScreen")}>
+            <TouchableOpacity onPress={() => navigation.navigate("AdminDashboardScreen")}>
               <View style={styles.menuItem(0.2)}>
                 <AntDesign name="environment" color={COLORS.primary} size={24} />
                 <Text style={styles.menuText}>Admin Dashboard</Text>
               </View>
             </TouchableOpacity>
   
-            
             <View style={{ height: 1, backgroundColor: '#eee', marginVertical: 10 }} />
           </View>
         )}
 
         {/* ==================================================== */}
-        {/* 2. เมนูสำหรับ TECHNICIAN (ช่างซ่อม) */}
+        {/* 2. เมนูสำหรับ TECHNICIAN (ช่างซ่อม / ENGINEER) */}
         {/* ==================================================== */}
         {role === SD_Roles.ENGINEER && (
           <View>
-             {/* ใส่เมนูเฉพาะของช่างที่นี่ เช่น "งานของฉัน" */}
-             {/* ตัวอย่าง (ถ้ามีหน้าจอ MyJobs): */}
-             {/* <TouchableOpacity onPress={() => navigation.navigate("MyJobScreen")}>
+             <Text style={{ marginLeft: 20, marginBottom: 10, color: '#999', fontSize: 12 }}>
+                Workplace (Engineer)
+             </Text>
+             
+             {/* ✅ เพิ่มปุ่ม Engineer Dashboard */}
+             <TouchableOpacity onPress={() => navigation.navigate("EngineerDashboardScreen" as any)}>
                <View style={styles.menuItem(0.2)}>
-                 <AntDesign name="calendar" color={COLORS.primary} size={24} />
-                 <Text style={styles.menuText}>งานที่ได้รับมอบหมาย</Text>
+                 {/* ใช้ไอคอน tool สื่อถึงเครื่องมือช่าง */}
+                 <AntDesign name="tool" color={COLORS.primary} size={24} />
+                 <Text style={styles.menuText}>Engineer Dashboard</Text>
                </View>
-             </TouchableOpacity> 
-             */}
+             </TouchableOpacity>
+
+             <View style={{ height: 1, backgroundColor: '#eee', marginVertical: 10 }} />
           </View>
         )}
 
         {/* ==================================================== */}
         {/* 3. เมนูสำหรับ USER (ผู้ใช้งานทั่วไป) หรือ ทุกคน */}
         {/* ==================================================== */}
-        {/* เมนูที่ทุกคนเห็น (Common Menu) */}
         
-        {/* ตัวอย่าง: แก้ไขโปรไฟล์ (ถ้ามี) */}
-        {/* <TouchableOpacity onPress={() => console.log("Edit Profile")}>
-          <View style={styles.menuItem(0.2)}>
-            <AntDesign name="user" color={COLORS.primary} size={24} />
-            <Text style={styles.menuText}>Edit Profile</Text>
-          </View>
-        </TouchableOpacity> 
-        */}
-
         {/* ปุ่ม Logout (ทุกคนต้องมี) */}
         <TouchableOpacity onPress={() => logout()}>
           <View style={styles.menuItem(0.2)}>

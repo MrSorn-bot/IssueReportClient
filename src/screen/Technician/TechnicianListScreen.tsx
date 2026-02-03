@@ -5,21 +5,31 @@ import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BackBtn } from "../../ui";
 import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack"; // ✅ Import เพิ่ม
 import { showMessage } from "react-native-flash-message";
 
-import styles from "../Location/LocationListScreen.style"; // ใช้ Style เดิมไปก่อนได้ หรือสร้างใหม่
+import styles from "../Location/LocationListScreen.style";
 import TechnicianCard from "../../components/technician/TechnicianCard";
 import { useGetTechniciansQuery, useDeleteTechnicianMutation } from "../../redux/apis/technicianApi";
+import { RootStackParamList } from "../../navigates/typeRootStack"; // ✅ Import RootStackParamList
 
 export default function TechnicianListScreen() {
-  const navigation = useNavigation<any>();
+  // ✅ ระบุ Type ให้ navigation เพื่อให้ Auto-complete ชื่อหน้าจอขึ้นมา
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  
   const { data, isLoading, refetch, isFetching } = useGetTechniciansQuery(undefined, { refetchOnMountOrArgChange: true });
   const [deleteTechnician] = useDeleteTechnicianMutation();
 
   const technicians = data?.result || [];
 
+  // ✅✅ 1. ฟังก์ชันสำหรับลิงก์ไปหน้า Detail
+  const handleDetail = (item: any) => {
+    // ส่ง id ไปด้วย เพื่อให้หน้า Detail ไปดึงข้อมูลต่อ
+    navigation.navigate("TechnicianDetailScreen", { id: item.userId });
+  };
+
   const handleEdit = (item: any) => {
-    navigation.navigate("TechnicianUpsertScreen", { id: item.userId }); // ส่ง userId (String)
+    navigation.navigate("TechnicianUpsertScreen", { id: item.userId });
   };
 
   const handleDelete = (id: string) => {
@@ -46,7 +56,8 @@ export default function TechnicianListScreen() {
           <BackBtn onPress={() => navigation.goBack()} />
           <Text style={styles.title}>Technicians</Text>
         </View>
-        <TouchableOpacity onPress={() => navigation.navigate("TechnicianUpsertScreen")}>
+        {/* แก้ไขตรงนี้ให้ส่ง Object ว่าง {} หรือ undefined ตามที่ Type กำหนด */}
+        <TouchableOpacity onPress={() => navigation.navigate("TechnicianUpsertScreen", { id: undefined })}>
           <Ionicons name="add-circle-sharp" size={35} color={COLORS.primary} />
         </TouchableOpacity>
       </View>
@@ -56,13 +67,19 @@ export default function TechnicianListScreen() {
       ) : (
         <FlatList
           data={technicians}
-          keyExtractor={(item) => item.userId} // ใช้ userId เป็น key
+          keyExtractor={(item) => item.userId}
           contentContainerStyle={{ padding: 20 }}
           refreshing={isFetching}
           onRefresh={refetch}
           ListEmptyComponent={<Text style={{textAlign:'center', marginTop: 20}}>No technicians found.</Text>}
           renderItem={({ item }) => (
-            <TechnicianCard item={item} onEdit={handleEdit} onDelete={handleDelete} />
+            <TechnicianCard 
+                item={item} 
+                // ✅✅ 2. ส่ง handleDetail เข้าไปใน onPress
+                onPress={handleDetail}
+                onEdit={handleEdit} 
+                onDelete={handleDelete} 
+            />
           )}
         />
       )}

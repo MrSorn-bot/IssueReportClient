@@ -6,6 +6,8 @@ export interface IssueListDto {
   status: string;
   categoryName: string;
   locationName: string;
+  latitude?: number;
+  longitude?: number;
   createdAt: string;
 }
 
@@ -17,6 +19,8 @@ export interface IssueDto {
   userName: string;
   categoryName: string;
   locationName: string;
+    latitude?: number;
+  longitude?: number;
   assignedToName?: string;
   imagePath?: string;
   createdAt: string;
@@ -29,5 +33,7 @@ export interface CreateIssuePayload {
   description: string;
   categoryId: number;
   locationId: number;
+    latitude?: number;
+  longitude?: number;
   image?: any; // object ที่ได้จาก image picker
 }

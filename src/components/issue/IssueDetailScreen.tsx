@@ -1,190 +1,279 @@
-//IssueDetailScreen.tsx
 import React from 'react';
 import { 
   View, Text, Image, ScrollView, StyleSheet, 
-  ActivityIndicator, TouchableOpacity, Alert 
+  ActivityIndicator, TouchableOpacity, Linking, Platform, Dimensions 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSelector } from 'react-redux'; // ✅ 1. Import Redux
-import { useNavigation } from '@react-navigation/native'; // ✅ Import Navigation Hook (หรือรับจาก props ก็ได้)
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import moment from 'moment'; // ถ้ายังไม่ได้ลง: npm install moment
 
-// API & Store
-import { useGetIssueByIdQuery, useDeleteIssueMutation } from '../../redux/apis/issueApi';
+// Styles & Config
+import { COLORS } from '../../common'; // ปรับตาม Path จริงของคุณ
 import { baseUrlAPI } from '../../common/SD';
-import { RootState } from '../../redux/store';
+import { BackBtn } from '../../ui'; // ปุ่มย้อนกลับที่คุณมี
+
+// API
+import { useGetIssueByIdQuery } from '../../redux/apis/issueApi';
+
+const { width } = Dimensions.get('window');
 
 export default function IssueDetailScreen({ route, navigation }: any) {
   const { id } = route.params;
-  
-  // --- Data & State ---
-  const { data, isLoading } = useGetIssueByIdQuery(id);
-  const [deleteIssue, { isLoading: isDeleting }] = useDeleteIssueMutation(); // ✅ 2. Hook ลบ
-  
-  // ✅ 3. ดึง User ID ปัจจุบันมาเช็ค
-  const userData = useSelector((state: RootState) => state.userAuthStore);
-  const currentUserId = userData?.id;
 
-  const issue = data?.result;
+  // ดึงข้อมูลรายละเอียด
+  const { data: issueData, isLoading } = useGetIssueByIdQuery(id);
+  const issue = issueData?.result;
 
-  if (isLoading) return <ActivityIndicator size="large" style={{ flex: 1 }} />;
-  if (!issue) return <View style={styles.center}><Text>ไม่พบข้อมูล</Text></View>;
+  // ฟังก์ชันเปิด Google Maps / Apple Maps นำทาง
+  const openExternalMap = () => {
+    if (!issue?.latitude || !issue?.longitude) return;
 
-  // --- Logic เช็คสิทธิ์ ---
-  const isOwner = currentUserId === issue.userId;
-  const isPending = issue.status === 'Pending';
-  // แสดงปุ่มเมื่อ: เป็นเจ้าของ AND สถานะคือ Pending
-  const showActions = isOwner && isPending;
+    const lat = issue.latitude;
+    const lng = issue.longitude;
+    const label = issue.title;
 
-  // --- Handlers ---
-  const handleEdit = () => {
-    // ส่ง issueId ไปหน้า Create เพื่อเข้าสู่โหมดแก้ไข
-    navigation.navigate('IssueCreateScreen', { issueId: issue.id });
+    const scheme = Platform.select({ ios: 'maps:0,0?q=', android: 'geo:0,0?q=' });
+    const latLng = `${lat},${lng}`;
+    const url = Platform.select({
+      ios: `${scheme}${label}@${latLng}`,
+      android: `${scheme}${latLng}(${label})`
+    });
+
+    if (url) {
+        Linking.openURL(url);
+    }
   };
 
-  const handleDelete = () => {
-    Alert.alert('ยืนยันการลบ', 'ต้องการลบรายการนี้ใช่หรือไม่?', [
-      { text: 'ยกเลิก', style: 'cancel' },
-      { 
-        text: 'ลบ', 
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteIssue(issue.id).unwrap();
-            navigation.goBack(); // ลบเสร็จให้ถอยกลับไปหน้า List
-          } catch (error) {
-            Alert.alert('Error', 'ไม่สามารถลบรายการได้');
-          }
-        }
-      }
-    ]);
+  // ฟังก์ชัน Helper เลือกสีตามสถานะ
+  const getStatusColor = (status: string) => {
+    switch(status) {
+        case 'Pending': return '#FF9800'; // ส้ม
+        case 'Assigned': return '#2196F3'; // ฟ้า
+        case 'InProgress': return '#9C27B0'; // ม่วง
+        case 'Completed': return '#4CAF50'; // เขียว
+        case 'Cancelled': return '#F44336'; // แดง
+        default: return '#757575';
+    }
   };
 
-  const serverUrl = baseUrlAPI.replace('/api', '');
+  if (isLoading) {
+    return (
+        <View style={{flex:1, justifyContent:'center', alignItems:'center'}}>
+            <ActivityIndicator size="large" color={COLORS.primary} />
+        </View>
+    );
+  }
+
+  if (!issue) {
+    return (
+        <View style={{flex:1, justifyContent:'center', alignItems:'center'}}>
+            <Text>ไม่พบข้อมูลการแจ้งซ่อม</Text>
+        </View>
+    );
+  }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-      {/* รูปภาพ */}
-      {issue.imagePath ? (
-        <Image 
-            source={{ 
-                uri: issue.imagePath.startsWith('http') 
-                    ? issue.imagePath 
-                    : `${serverUrl}/${issue.imagePath}` 
-            }} 
-            style={styles.image} 
-        />
-      ) : (
-        <View style={styles.noImage}>
-            <Ionicons name="image-outline" size={50} color="#ccc" />
-            <Text style={{color: '#888', marginTop: 10}}>ไม่มีรูปภาพ</Text>
-        </View>
-      )}
-
-      <View style={styles.content}>
-        <Text style={styles.title}>{issue.title}</Text>
-        
-        <View style={styles.statusRow}>
-            <View style={[styles.statusBadge, { backgroundColor: getStatusColor(issue.status) }]}>
-                <Text style={styles.statusText}>{issue.status}</Text>
-            </View>
-        </View>
-        
-        <View style={styles.section}>
-            <Text style={styles.label}>รายละเอียด:</Text>
-            <Text style={styles.text}>{issue.description}</Text>
-        </View>
-
-        <View style={styles.infoBox}>
-            <View style={styles.infoRow}>
-                <Ionicons name="location-outline" size={18} color="#555" />
-                <Text style={styles.infoText}>สถานที่: {issue.locationName}</Text>
-            </View>
-            <View style={styles.infoRow}>
-                <Ionicons name="folder-open-outline" size={18} color="#555" />
-                <Text style={styles.infoText}>หมวดหมู่: {issue.categoryName}</Text>
-            </View>
-            <View style={styles.infoRow}>
-                <Ionicons name="calendar-outline" size={18} color="#555" />
-                <Text style={styles.infoText}>วันที่: {new Date(issue.createdAt).toLocaleString('th-TH')}</Text>
-            </View>
-            <View style={styles.infoRow}>
-                <Ionicons name="person-outline" size={18} color="#555" />
-                <Text style={styles.infoText}>
-                    ผู้รับผิดชอบ: {issue.assignedToName || 'ยังไม่ระบุ'}
-                </Text>
-            </View>
-        </View>
-
-        {/* ✅ 4. ปุ่ม Action (แสดงเฉพาะเจ้าของ และสถานะ Pending) */}
-        {showActions && (
-            <View style={styles.actionContainer}>
-                <TouchableOpacity 
-                    style={[styles.btn, styles.editBtn]} 
-                    onPress={handleEdit}
-                    disabled={isDeleting}
-                >
-                    <Ionicons name="create-outline" size={20} color="#fff" />
-                    <Text style={styles.btnText}>แก้ไขข้อมูล</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity 
-                    style={[styles.btn, styles.deleteBtn]} 
-                    onPress={handleDelete}
-                    disabled={isDeleting}
-                >
-                    {isDeleting ? (
-                        <ActivityIndicator color="#fff" />
-                    ) : (
-                        <>
-                            <Ionicons name="trash-outline" size={20} color="#fff" />
-                            <Text style={styles.btnText}>ลบรายการ</Text>
-                        </>
-                    )}
-                </TouchableOpacity>
+    <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
+      
+      {/* 1. ส่วนรูปภาพ Cover ด้านบน */}
+      <View style={{ height: 250, width: '100%' }}>
+        {issue.imagePath ? (
+            <Image 
+                source={{ uri: `${baseUrlAPI.replace('/api', '')}/${issue.imagePath}` }} 
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="cover"
+            />
+        ) : (
+            <View style={[styles.imagePlaceholder, {backgroundColor: COLORS.primary}]}>
+                <Ionicons name="image-outline" size={60} color="#fff" />
+                <Text style={{color:'#fff', marginTop:10}}>ไม่มีรูปภาพ</Text>
             </View>
         )}
-
+        
+        {/* ปุ่ม Back ซ้อนอยู่บนรูป */}
+        <View style={{ position: 'absolute', top: 50, left: 20 }}>
+            <BackBtn onPress={() => navigation.goBack()} />
+        </View>
       </View>
-    </ScrollView>
+
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        
+        {/* 2. เนื้อหาหลัก */}
+        <View style={styles.contentContainer}>
+            
+            {/* Header: Title & Status */}
+            <View style={styles.headerRow}>
+                <View style={{flex: 1}}>
+                    <Text style={styles.title}>{issue.title}</Text>
+                    <Text style={styles.date}>
+                        แจ้งเมื่อ: {moment(issue.createdAt).format('DD MMM YYYY, HH:mm')} น.
+                    </Text>
+                </View>
+                <View style={[styles.statusBadge, { backgroundColor: getStatusColor(issue.status) }]}>
+                    <Text style={styles.statusText}>{issue.status}</Text>
+                </View>
+            </View>
+
+            <View style={styles.divider} />
+
+            {/* รายละเอียด: หมวดหมู่ & สถานที่ */}
+            <View style={styles.infoRow}>
+                <View style={styles.infoItem}>
+                    <Ionicons name="grid-outline" size={20} color="#666" />
+                    <View style={{marginLeft: 10}}>
+                        <Text style={styles.label}>หมวดหมู่</Text>
+                        <Text style={styles.value}>{issue.categoryName}</Text>
+                    </View>
+                </View>
+                <View style={styles.infoItem}>
+                    <Ionicons name="business-outline" size={20} color="#666" />
+                    <View style={{marginLeft: 10}}>
+                        <Text style={styles.label}>สถานที่</Text>
+                        <Text style={styles.value}>{issue.locationName}</Text>
+                    </View>
+                </View>
+            </View>
+
+            {/* รายละเอียดเพิ่มเติม */}
+            <View style={{marginTop: 20}}>
+                <Text style={styles.sectionTitle}>รายละเอียดปัญหา</Text>
+                <Text style={styles.description}>{issue.description}</Text>
+            </View>
+
+            {/* ผู้แจ้ง */}
+            <View style={styles.userContainer}>
+                <Ionicons name="person-circle-outline" size={40} color="#007AFF" />
+                <View style={{marginLeft: 10}}>
+                    <Text style={styles.label}>ผู้แจ้ง</Text>
+                    <Text style={styles.value}>{issue.userName || 'ไม่ระบุ'}</Text>
+                </View>
+            </View>
+
+            {/* ✅ 3. ส่วนแผนที่จุดเกิดเหตุ (ถ้ามีพิกัด) */}
+            {(issue.latitude && issue.longitude) && (
+                <View style={styles.mapSection}>
+                    <View style={{flexDirection:'row', alignItems:'center', marginBottom:10}}>
+                         <Ionicons name="location" size={24} color={COLORS.red} />
+                         <Text style={[styles.sectionTitle, {marginBottom:0, marginLeft:5}]}>จุดเกิดเหตุ</Text>
+                    </View>
+                    
+                    <View style={styles.mapWrapper}>
+                        <MapView
+                            provider={PROVIDER_GOOGLE}
+                            style={styles.map}
+                            initialRegion={{
+                                latitude: issue.latitude,
+                                longitude: issue.longitude,
+                                latitudeDelta: 0.005,
+                                longitudeDelta: 0.005,
+                            }}
+                            scrollEnabled={false} // ล็อกไม่ให้เลื่อน (เน้นดู)
+                            zoomEnabled={false}
+                        >
+                            <Marker 
+                                coordinate={{ latitude: issue.latitude, longitude: issue.longitude }}
+                                title={issue.title}
+                            />
+                        </MapView>
+                    </View>
+
+                    {/* ปุ่มกดนำทาง */}
+                    <TouchableOpacity style={styles.navigateBtn} onPress={openExternalMap}>
+                        <Ionicons name="navigate-circle" size={24} color="#fff" />
+                        <Text style={styles.navigateBtnText}>เปิดแผนที่นำทาง</Text>
+                    </TouchableOpacity>
+                </View>
+            )}
+
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
-const getStatusColor = (status: string) => {
-    switch(status) {
-        case 'Pending': return '#ff9800';
-        case 'Assigned': return '#2196f3';
-        case 'InProgress': return '#9c27b0';
-        case 'Completed': return '#4caf50';
-        case 'Cancelled': return '#f44336';
-        default: return '#757575';
-    }
-};
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  image: { width: '100%', height: 250, resizeMode: 'cover' },
-  noImage: { width: '100%', height: 200, backgroundColor: '#f0f0f0', justifyContent:'center', alignItems:'center' },
+  imagePlaceholder: {
+    width: '100%', height: '100%', justifyContent:'center', alignItems:'center'
+  },
+  contentContainer: {
+    backgroundColor: '#fff',
+    marginTop: -20, // ดึงขึ้นมาทับรูปนิดนึงให้ดูสวย
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    padding: 20,
+    minHeight: 500,
+    shadowColor: "#000", shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.1, shadowRadius: 5, elevation: 5
+  },
+  headerRow: {
+      flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start'
+  },
+  title: {
+      fontSize: 20, fontWeight: 'bold', color: '#333', marginBottom: 5
+  },
+  date: {
+      fontSize: 12, color: '#888'
+  },
+  statusBadge: {
+      paddingVertical: 5, paddingHorizontal: 12, borderRadius: 20
+  },
+  statusText: {
+      color: '#fff', fontWeight: 'bold', fontSize: 12
+  },
+  divider: {
+      height: 1, backgroundColor: '#eee', marginVertical: 20
+  },
+  infoRow: {
+      flexDirection: 'row', justifyContent: 'space-between'
+  },
+  infoItem: {
+      flexDirection: 'row', alignItems: 'center', flex: 1
+  },
+  label: {
+      fontSize: 12, color: '#888'
+  },
+  value: {
+      fontSize: 14, color: '#333', fontWeight: '500'
+  },
+  sectionTitle: {
+      fontSize: 16, fontWeight: 'bold', color: '#333', marginBottom: 10
+  },
+  description: {
+      fontSize: 14, color: '#555', lineHeight: 22
+  },
+  userContainer: {
+      flexDirection: 'row', alignItems: 'center', marginTop: 20, 
+      backgroundColor: '#f9f9f9', padding: 10, borderRadius: 10
+  },
   
-  content: { padding: 20 },
-  title: { fontSize: 22, fontWeight: 'bold', marginBottom: 10, color: '#333' },
-  
-  statusRow: { marginBottom: 20, flexDirection: 'row' },
-  statusBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
-  statusText: { color: '#fff', fontWeight: 'bold', fontSize: 14 },
-  
-  section: { marginBottom: 25 },
-  label: { fontWeight: 'bold', fontSize: 16, marginBottom: 8, color: '#333' },
-  text: { fontSize: 16, lineHeight: 24, color: '#555' },
-  
-  infoBox: { backgroundColor: '#f8f9fa', padding: 15, borderRadius: 12, borderWidth: 1, borderColor: '#eee' },
-  infoRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 },
-  infoText: { fontSize: 15, color: '#444' },
-
-  // Styles ปุ่ม
-  actionContainer: { marginTop: 30, flexDirection: 'row', gap: 15 },
-  btn: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', padding: 12, borderRadius: 10, gap: 8 },
-  editBtn: { backgroundColor: '#007AFF' },
-  deleteBtn: { backgroundColor: '#FF3B30' },
-  btnText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
+  // Map Styles
+  mapSection: {
+      marginTop: 25,
+      paddingTop: 20,
+      borderTopWidth: 1,
+      borderTopColor: '#eee'
+  },
+  mapWrapper: {
+      height: 200,
+      borderRadius: 15,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: '#ddd',
+      marginBottom: 15
+  },
+  map: {
+      width: '100%', height: '100%'
+  },
+  navigateBtn: {
+      backgroundColor: '#4285F4', // Google Blue
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 12,
+      borderRadius: 10,
+      shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 3, elevation: 3
+  },
+  navigateBtnText: {
+      color: '#fff', fontWeight: 'bold', fontSize: 16, marginLeft: 8
+  }
 });

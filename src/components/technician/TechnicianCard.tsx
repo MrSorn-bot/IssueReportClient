@@ -9,21 +9,23 @@ interface technicianModel {
   firstName: string;
   lastName: string;
   departmentName?: string;
-  imagePath?: string; // ใน C# เป็น ImagePath
+  imagePath?: string;
   position?: string;
   shift?: string;
   currentStatus?: string;
 }
 
+// ✅ 1. ต้องเพิ่ม onPress ลงใน type Props
 type Props = {
   item: technicianModel;
   onEdit: (item: technicianModel) => void;
   onDelete: (id: string) => void;
+  onPress?: (item: technicianModel) => void; // <--- เพิ่มบรรทัดนี้
 };
 
-export default function TechnicianCard({ item, onEdit, onDelete }: Props) {
+// ✅ 2. รับ onPress เข้ามาใน Component
+export default function TechnicianCard({ item, onEdit, onDelete, onPress }: Props) {
   
-  // Logic สีสถานะ
   const getStatusColor = (status: string = "OffDuty") => {
     switch (status) {
       case "Available": return COLORS.success;
@@ -34,12 +36,14 @@ export default function TechnicianCard({ item, onEdit, onDelete }: Props) {
   };
   const statusColor = getStatusColor(item.currentStatus);
 
-  // เช็ครูปภาพ
   const hasImage = item.imagePath && item.imagePath !== "null";
   
   return (
-    <View style={styles.container}>
-      {/* 1. รูป + Status Dot */}
+    <TouchableOpacity 
+      style={styles.container} 
+      onPress={() => onPress && onPress(item)} // ✅ 3. เรียกใช้ onPress
+      activeOpacity={0.9}
+    >
       <View style={styles.imageContainer}>
         {hasImage ? (
            <Image source={{ uri: `${baseUrl}${item.imagePath}` }} style={styles.avatar} />
@@ -51,7 +55,6 @@ export default function TechnicianCard({ item, onEdit, onDelete }: Props) {
         <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
       </View>
       
-      {/* 2. ข้อมูล */}
       <View style={styles.infoContainer}>
         <Text style={styles.name} numberOfLines={1}>
           {item.firstName} {item.lastName}
@@ -66,7 +69,6 @@ export default function TechnicianCard({ item, onEdit, onDelete }: Props) {
         </Text>
       </View>
 
-      {/* 3. ปุ่ม Action */}
       <View style={styles.actionContainer}>
         <TouchableOpacity onPress={() => onEdit(item)} style={styles.btnAction}>
           <MaterialCommunityIcons name="pencil-outline" size={22} color={COLORS.primary} />
@@ -75,7 +77,7 @@ export default function TechnicianCard({ item, onEdit, onDelete }: Props) {
           <MaterialCommunityIcons name="trash-can-outline" size={22} color={COLORS.red} />
         </TouchableOpacity>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
