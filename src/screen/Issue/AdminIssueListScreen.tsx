@@ -1,27 +1,25 @@
-// AdminIssueListScreen.tsx
-
 import React, { useState, useMemo } from 'react';
 import { 
   View, Text, FlatList, TouchableOpacity, StyleSheet, 
   Modal, ActivityIndicator, Alert, ScrollView 
 } from 'react-native';
-import { MaterialIcons, Ionicons } from '@expo/vector-icons';
-import styles from './IssueScreen.style';
-
-// ✅ 1. เพิ่ม import useNavigation
+import { MaterialIcons, Ionicons, AntDesign } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { Dropdown } from 'react-native-element-dropdown'; 
 
+import styles from './IssueScreen.style'; 
 import { useGetAllIssuesQuery, useUpdateIssueStatusMutation } from '../../redux/apis/issueApi';
 import { useGetTechniciansQuery } from '../../redux/apis/technicianApi';
 
-const STATUS_OPTIONS = ['Pending', 'Assigned', 'InProgress', 'Completed', 'Cancelled', 'Rejected'];
+const STATUS_OPTIONS = ['Pending', 'Requested', 'Assigned', 'InProgress', 'Completed', 'Cancelled', 'Rejected'];
 
 export default function AdminIssueListScreen() {
-  // ✅ 2. ประกาศตัวแปร navigation
   const navigation = useNavigation<any>();
 
-  const { data: issuesData, isLoading: isLoadingIssues, refetch, isFetching } = useGetAllIssuesQuery();
-  const { data: techsData } = useGetTechniciansQuery(); 
+  const { data: issuesData, isLoading: isLoadingIssues, refetch, isFetching } = useGetAllIssuesQuery(undefined, {
+      refetchOnMountOrArgChange: true 
+  });
+  const { data: techsData } = useGetTechniciansQuery(undefined); 
   const [updateStatus, { isLoading: isUpdating }] = useUpdateIssueStatusMutation();
 
   const [filterStatus, setFilterStatus] = useState('All');
@@ -30,6 +28,32 @@ export default function AdminIssueListScreen() {
   
   const [tempStatus, setTempStatus] = useState('');
   const [tempAssignee, setTempAssignee] = useState<string | null>(null);
+  const [isFocus, setIsFocus] = useState(false); 
+
+  // --- เตรียมข้อมูลสำหรับ Dropdown ---
+  
+  const statusDropdownData = STATUS_OPTIONS.map(s => ({ label: s, value: s }));
+
+  // ✅✅ แก้ไขตรงนี้: จัด Format ชื่อช่างใน Dropdown
+  const techDropdownData = useMemo(() => {
+    if (!techsData?.result) return [];
+    
+    const unassignedOption = [{ label: '-- ไม่ระบุช่าง (Unassigned) --', value: 'UNASSIGNED' }];
+    
+    const techs = techsData.result.map((t: any) => {
+        // จัดรูปแบบ: ชื่อ นามสกุล {แผนก} ความถนัด
+        const dept = t.departmentName ? `{${t.departmentName}}` : '';
+        const expert = t.expertise || t.specialization || '';
+
+        return {
+            label: `${t.firstName} ${t.lastName} ${dept} ${expert}`,
+            value: t.userId
+        };
+    });
+
+    return [...unassignedOption, ...techs];
+  }, [techsData]);
+
 
   const filteredIssues = useMemo(() => {
     if (!issuesData?.result) return [];
@@ -40,17 +64,19 @@ export default function AdminIssueListScreen() {
   const handleOpenModal = (issue: any) => {
     setSelectedIssue(issue);
     setTempStatus(issue.status);
-    setTempAssignee(issue.assignedToId); 
+    setTempAssignee(issue.assignedToId || 'UNASSIGNED'); 
     setModalVisible(true);
   };
 
   const handleSave = async () => {
     if (!selectedIssue) return;
     try {
+      const finalAssignee = tempAssignee === 'UNASSIGNED' ? null : tempAssignee;
+
       const payload = {
         id: selectedIssue.id,
         status: tempStatus,
-        assignedToId: tempAssignee 
+        assignedToId: finalAssignee 
       };
       await updateStatus(payload).unwrap();
       Alert.alert("Success", "อัปเดตงานเรียบร้อยแล้ว");
@@ -63,16 +89,16 @@ export default function AdminIssueListScreen() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'Pending': return '#ff9800';
-      case 'Assigned': return '#2196f3';
-      case 'InProgress': return '#9c27b0';
-      case 'Completed': return '#4caf50';
-      case 'Cancelled': return '#f44336';
+      case 'Pending': return '#ff9800'; 
+      case 'Requested': return '#FF5722'; 
+      case 'Assigned': return '#2196f3'; 
+      case 'InProgress': return '#9c27b0'; 
+      case 'Completed': return '#4caf50'; 
+      case 'Cancelled': return '#f44336'; 
       default: return '#757575';
     }
   };
 
-  // ✅ 3. แก้ไข renderItem: เพิ่มปุ่มรายละเอียดคู่กับปุ่มจัดการ
   const renderItem = ({ item }: { item: any }) => (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
@@ -82,20 +108,17 @@ export default function AdminIssueListScreen() {
         </View>
       </View>
       
-      <Text style={styles.subText}>📍 {item.locationName} | 📂 {item.categoryName}</Text>
-      <Text style={styles.dateText}>📅 {new Date(item.createdAt).toLocaleDateString()}</Text>
+      <Text style={styles.subText}>📍 {item.locationName || 'Unknown'} | 📂 {item.categoryName || 'General'}</Text>
+      <Text style={styles.dateText}>📅 {new Date(item.createdAt).toLocaleDateString('th-TH')}</Text>
       
       <View style={styles.assigneeRow}>
         <Ionicons name="person-circle-outline" size={20} color="#555" />
         <Text style={styles.assigneeText}>
-          {item.assignedToName ? `Tech: ${item.assignedToName}` : "ยังไม่ระบุช่าง"}
+          {item.assignedToName ? `Tech: ${item.assignedToName}` : "สถานะ: ยังไม่ระบุช่าง"}
         </Text>
       </View>
 
-      {/* --- ส่วนปุ่ม Action (แก้ไขใหม่) --- */}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 15 }}>
-        
-        {/* ปุ่ม 1: รายละเอียด (สีเทาเข้ม) */}
         <TouchableOpacity 
             style={[styles.manageButton, { backgroundColor: '#455a64', flex: 1 }]} 
             onPress={() => navigation.navigate('AdminIssueDetailScreen', { id: item.id })}
@@ -104,7 +127,6 @@ export default function AdminIssueListScreen() {
             <Text style={styles.manageButtonText}>รายละเอียด</Text>
         </TouchableOpacity>
 
-        {/* ปุ่ม 2: จัดการ/มอบหมาย (สีเดิม/สีหลัก) */}
         <TouchableOpacity 
             style={[styles.manageButton, { flex: 1 }]} 
             onPress={() => handleOpenModal(item)}
@@ -112,16 +134,14 @@ export default function AdminIssueListScreen() {
             <Ionicons name="settings-outline" size={18} color="#fff" style={{ marginRight: 5 }} />
             <Text style={styles.manageButtonText}>จัดการ</Text>
         </TouchableOpacity>
-
       </View>
-
     </View>
   );
 
   return (
     <View style={styles.container}>
       <View style={styles.filterContainer}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingHorizontal: 10}}>
           {['All', ...STATUS_OPTIONS].map((status) => (
             <TouchableOpacity 
               key={status} 
@@ -151,83 +171,77 @@ export default function AdminIssueListScreen() {
           renderItem={renderItem}
           refreshing={isFetching}
           onRefresh={refetch}
-          contentContainerStyle={{ paddingBottom: 20 }}
-          ListEmptyComponent={<Text style={styles.emptyText}>ไม่พบรายการแจ้งซ่อม</Text>}
+          contentContainerStyle={{ padding: 15, paddingBottom: 50 }}
+          ListEmptyComponent={
+            <View style={{alignItems:'center', marginTop: 50}}>
+                <Text style={styles.emptyText}>ไม่พบรายการแจ้งซ่อม</Text>
+            </View>
+          }
         />
       )}
 
-      {/* Modal Code (คงเดิม) */}
-      <Modal visible={modalVisible} animationType="slide" transparent>
+      {/* --- MODAL (ใช้ Dropdown) --- */}
+      <Modal visible={modalVisible} animationType="fade" transparent>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalHeader}>จัดการงาน #{selectedIssue?.id}</Text>
-            <Text style={styles.modalSubHeader}>{selectedIssue?.title}</Text>
+            <View style={{flexDirection:'row', justifyContent:'space-between', alignItems:'center', marginBottom: 15}}>
+                 <Text style={styles.modalHeader}>จัดการงาน #{selectedIssue?.id}</Text>
+                 <TouchableOpacity onPress={() => setModalVisible(false)}>
+                    <AntDesign name="close" size={24} color="#666" />
+                 </TouchableOpacity>
+            </View>
             
-            <ScrollView style={{ maxHeight: 400 }}>
-              <Text style={styles.sectionLabel}>สถานะงาน:</Text>
-              <View style={styles.statusGrid}>
-                {STATUS_OPTIONS.map((status) => (
-                  <TouchableOpacity
-                    key={status}
-                    style={[
-                      styles.statusOption, 
-                      tempStatus === status 
-                        ? { backgroundColor: getStatusColor(status), borderColor: getStatusColor(status) } 
-                        : null
-                    ]}
-                    onPress={() => setTempStatus(status)}
-                  >
-                    <Text style={[
-                      styles.statusOptionText, 
-                      tempStatus === status ? { color: 'white' } : null
-                    ]}>
-                      {status}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+            <Text style={styles.modalSubHeader} numberOfLines={1}>{selectedIssue?.title}</Text>
+            
+            {/* 1. Status Dropdown */}
+            <Text style={styles.sectionLabel}>สถานะงาน:</Text>
+            <Dropdown
+                style={[styles.dropdown, isFocus && { borderColor: '#2196f3' }]}
+                placeholderStyle={styles.placeholderStyle}
+                selectedTextStyle={styles.selectedTextStyle}
+                iconStyle={styles.iconStyle}
+                data={statusDropdownData}
+                maxHeight={300}
+                labelField="label"
+                valueField="value"
+                placeholder="เลือกสถานะ"
+                value={tempStatus}
+                onChange={item => setTempStatus(item.value)}
+                renderLeftIcon={() => (
+                    <MaterialIcons style={styles.icon} color={isFocus ? '#2196f3' : 'black'} name="flag" size={20} />
+                )}
+            />
 
-              <Text style={styles.sectionLabel}>มอบหมายช่าง:</Text>
-              <View style={styles.techListContainer}>
-                <TouchableOpacity 
-                  style={[
-                    styles.techOption, 
-                    tempAssignee === null ? styles.techOptionSelected : null
-                  ]}
-                  onPress={() => setTempAssignee(null)}
-                >
-                  <Text style={tempAssignee === null ? styles.techTextSelected : styles.techText}>
-                    -- ไม่ระบุช่าง --
-                  </Text>
-                </TouchableOpacity>
-
-                {techsData?.result?.map((tech: any) => (
-                  <TouchableOpacity
-                    key={tech.userId} 
-                    style={[
-                      styles.techOption, 
-                      tempAssignee === tech.userId ? styles.techOptionSelected : null
-                    ]}
-                    onPress={() => setTempAssignee(tech.userId)}
-                  >
-                    <View style={{flexDirection:'row', alignItems:'center'}}>
-                        <Ionicons name="construct" size={16} color={tempAssignee === tech.userId ? "white" : "#555"} />
-                        <Text style={[
-                            styles.techText, 
-                            tempAssignee === tech.userId ? styles.techTextSelected : null
-                        ]}> {tech.firstName} {tech.lastName} ({tech.specialization})</Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </ScrollView>
+            {/* 2. Technician Dropdown */}
+            <Text style={styles.sectionLabel}>มอบหมายช่าง:</Text>
+            <Dropdown
+                style={[styles.dropdown, isFocus && { borderColor: '#2196f3' }]}
+                placeholderStyle={styles.placeholderStyle}
+                selectedTextStyle={styles.selectedTextStyle}
+                inputSearchStyle={styles.inputSearchStyle}
+                iconStyle={styles.iconStyle}
+                data={techDropdownData}
+                search 
+                maxHeight={300}
+                labelField="label"
+                valueField="value"
+                placeholder="เลือกช่าง (หรือค้นหา)"
+                searchPlaceholder="พิมพ์ชื่อช่าง..."
+                value={tempAssignee}
+                onFocus={() => setIsFocus(true)}
+                onBlur={() => setIsFocus(false)}
+                onChange={item => setTempAssignee(item.value)}
+                renderLeftIcon={() => (
+                    <Ionicons style={styles.icon} color={isFocus ? '#2196f3' : 'black'} name="person" size={20} />
+                )}
+            />
 
             <View style={styles.modalActions}>
               <TouchableOpacity 
                 style={[styles.modalBtn, styles.cancelBtn]} 
                 onPress={() => setModalVisible(false)}
               >
-                <Text style={styles.btnText}>ยกเลิก</Text>
+                <Text style={[styles.btnText, {color: '#333'}]}>ยกเลิก</Text>
               </TouchableOpacity>
               
               <TouchableOpacity 

@@ -32,6 +32,9 @@ export interface issueModel {
   createdAt: string;
   updatedAt?: string;
 
+  assignedToDepartment?: string;
+  assignedToExpertise?: string;
+  
   updates?: issueUpdateModel[];
   ratings?: ratingModel[];
 }
