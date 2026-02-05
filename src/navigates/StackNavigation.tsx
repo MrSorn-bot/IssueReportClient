@@ -8,7 +8,7 @@ import IssueCategoryUpsertScreen from "../components/issueCategory/IssueCategory
 import LocationUpsertScreen from "../components/location/LocationUpsertScreen";
 import TechnicianListScreen from "../screen/Technician/TechnicianListScreen";
 import TechnicianUpsertScreen from "../components/technician/TechnicianUpsertScreen";
-import UserIssueHomeScreen from "../screen/Issue/UserIssueHomeScreen";
+import UserIssueHomeScreen from "../screen/User/UserIssueHomeScreen";
 import IssueCreateScreen from "../components/issue/IssueCreateScreen";
 import IssueDetailScreen from "../components/issue/IssueDetailScreen";
 import IssueHistoryScreen from "../components/issue/IssueHistoryScreen";
@@ -25,7 +25,11 @@ import AdminIssueListScreen from "../screen/Issue/AdminIssueListScreen";
 import LocationSelectionMapScreen from "../components/map/LocationSelectionMapScreen";
 import UserCreateUpdateScreen from "../components/user/UserCreateUpdateScreen";
 import TechnicianDetailScreen from "../components/technician/TechnicianDetailScreen";
-
+import IssueUpdateScreen from "../components/issueUpdate/IssueUpdateScreen";
+import TechnicianIssueDetailScreen from "../components/issueUpdate/TechnicianIssueDetailScreen";
+import EngineerMyJobsScreen from "../components/issueUpdate/EngineerMyJobsScreen";
+import IssueUpdateListScreen from "../components/issueUpdate/IssueUpdateListScreen";
+import UserIssueListScreen from "../screen/User/UserIssueListScreen";
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function StackNavigation() {
@@ -159,6 +163,31 @@ export default function StackNavigation() {
     name="TechnicianDetailScreen" 
     component={TechnicianDetailScreen} 
     options={{ headerShown: false }} 
+/>
+<Stack.Screen 
+    name="IssueUpdateScreen" 
+    component={IssueUpdateScreen} 
+    options={{ headerShown: false }} 
+/>
+<Stack.Screen 
+          name="EngineerMyJobsScreen" 
+          component={EngineerMyJobsScreen} 
+          options={{ title: 'งานของฉัน' }} // หรือ headerShown: false ถ้าในไฟล์ Screen มี Header เองแล้ว
+        />
+<Stack.Screen 
+          name="TechnicianIssueDetailScreen" 
+          component={TechnicianIssueDetailScreen} 
+          options={{ headerShown: false }} 
+        />
+        <Stack.Screen 
+            name="IssueUpdateListScreen" 
+            component={IssueUpdateListScreen} 
+            options={{ title: 'ประวัติการซ่อม' }} // หรือ headerShown: false ถ้าในหน้ามี Header เอง
+        />
+        <Stack.Screen 
+    name="UserIssueListScreen" 
+    component={UserIssueListScreen} 
+    options={{ headerShown: false }} // เราทำ Header เองแล้วในไฟล์
 />
       </Stack.Navigator>
     </GestureHandlerRootView>

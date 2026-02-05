@@ -37,4 +37,20 @@ EngineerDashboardScreen: undefined; // ✅ เพิ่มบรรทัดน�
 UserListScreen: undefined;
 UserCreateUpdateScreen: { userId?: string };
 TechnicianDetailScreen: { id: string };
+TechnicianIssueDetailScreen: { id: number };
+EngineerMyJobsScreen: { filter?: string };
+IssueUpdateListScreen: { 
+    issueId: number; 
+    currentStatus: string; 
+  };
+  IssueUpdateScreen: { 
+    mode?: 'CREATE' | 'EDIT';
+    issueId: number; 
+    currentStatus?: string;
+    updateItem?: any;
+  };
+  UserIssueListScreen: { 
+      title: string;
+      filterStatus: string[];
+  };
 };

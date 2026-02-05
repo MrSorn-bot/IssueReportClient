@@ -34,7 +34,7 @@ export interface issueModel {
 
   assignedToDepartment?: string;
   assignedToExpertise?: string;
-  
+
   updates?: issueUpdateModel[];
   ratings?: ratingModel[];
 }

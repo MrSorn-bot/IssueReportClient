@@ -16,8 +16,7 @@ const issueApi = createApi({
     },
   }),
   // ✅ เพิ่ม Tag "Technicians" เพื่อจัดการ Cache ของรายชื่อช่าง
-  tagTypes: ["Issues", "Technicians"],
-
+  tagTypes: ["Issues", "Technicians", "IssueUpdate"],
   endpoints: (builder) => ({
     // 1. Get My Issues
     getMyIssues: builder.query<apiResponse, void>({

@@ -12,12 +12,12 @@ import {
   useGetIssueByIdQuery, 
   useUpdateIssueStatusMutation, 
   useDeleteIssueMutation, 
-  useGetTechniciansQuery 
 } from '../../redux/apis/issueApi';
+import { useGetTechniciansQuery } from '../../redux/apis/technicianApi';
 import { baseUrlAPI } from '../../common/SD';
 
 // Constants
-const STATUS_OPTIONS = ['Pending', 'Assigned', 'InProgress', 'Completed', 'Cancelled', 'Rejected'];
+const STATUS_OPTIONS = ['Pending', 'Assigned', 'Cancelled', 'Rejected'];
 
 export default function AdminIssueDetailScreen() {
   const route = useRoute<any>();

@@ -7,6 +7,8 @@ import issueCategoryApi from "./apis/issueCategoryApi";
 import technicianApi from "./apis/technicianApi";
 import userApi from "./apis/userApi";
 import issueApi from "./apis/issueApi";
+// ❌ ลบ import issueUpdateApi ออกได้เลย (ถ้าไม่ได้ใช้ type จากมันในนี้)
+// import { issueUpdateApi } from "./apis/issueUpdateApi"; 
 
 const store = configureStore({
   reducer: {
@@ -18,6 +20,8 @@ const store = configureStore({
     [technicianApi.reducerPath]: technicianApi.reducer,
     [userApi.reducerPath]: userApi.reducer,
     [issueApi.reducerPath]: issueApi.reducer,
+    // ❌ ลบบรรทัดนี้ออกครับ
+    // [issueUpdateApi.reducerPath]: issueUpdateApi.reducer, 
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware()
@@ -27,7 +31,9 @@ const store = configureStore({
         .concat(issueCategoryApi.middleware)
         .concat(technicianApi.middleware)
         .concat(userApi.middleware)
-        .concat(issueApi.middleware),
+        .concat(issueApi.middleware)
+        // ❌ ลบบรรทัดนี้ออกครับ
+        // .concat(issueUpdateApi.middleware),
 });
 
 export type RootState = ReturnType<typeof store.getState>;

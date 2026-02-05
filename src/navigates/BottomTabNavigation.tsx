@@ -9,8 +9,8 @@ import { RootState } from "../redux/store";
 import HomeScreen from "../screen/HomeScreen";
 import ProfileScreen from "../screen/ProfileScreen";
 import AdminIssueListScreen from "../screen/Issue/AdminIssueListScreen";
-import IssueReportScreen from "../screen/Issue/UserIssueHomeScreen";
-import UserIssueHomeScreen from "../screen/Issue/UserIssueHomeScreen";
+import IssueReportScreen from "../screen/User/UserIssueHomeScreen";
+import UserIssueHomeScreen from "../screen/User/UserIssueHomeScreen";
 
 const Tab = createBottomTabNavigator();
 

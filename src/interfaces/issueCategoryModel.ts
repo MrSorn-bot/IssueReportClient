@@ -1,9 +1,7 @@
-
-import {  departmentModel } from "./departmentModel";
-
 export interface issueCategoryModel {
   id: number;
   categoryName: string;
   departmentId: number;
-  department?: departmentModel; // Optional: เผื่อ Backend Include มาให้
+  departmentName?: string; // ✅ เพิ่ม field นี้ให้ตรงกับ Backend
+  // department?: departmentModel; // ❌ อันนี้ Backend ไม่ได้ส่งมา (จากการ MapToDto)
 }

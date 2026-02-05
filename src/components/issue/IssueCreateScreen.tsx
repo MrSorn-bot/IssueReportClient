@@ -118,7 +118,7 @@ export default function IssueCreateScreen({ navigation, route }: any) {
       if (status !== 'granted') return Alert.alert('Permission needed', 'ต้องการสิทธิ์เข้าถึงกล้องถ่ายรูป');
     }
     let result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, aspect: [4, 3], quality: 0.7,
+     mediaTypes: ['images', 'videos'],
     });
     if (!result.canceled) setImage(result.assets[0]);
   };
