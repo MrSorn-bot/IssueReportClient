@@ -114,7 +114,7 @@ export default function StackNavigation() {
         <Stack.Screen
           name="UserIssueListScreen"
           component={UserIssueListScreen}
-          options={{ title: "รายการแจ้งซ่อมของฉัน" }} 
+          options={{ headerShown: false }} 
         />
         <Stack.Screen
           name="UserCreateUpdateScreen"
