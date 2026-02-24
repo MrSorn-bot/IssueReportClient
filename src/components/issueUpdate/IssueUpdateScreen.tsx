@@ -6,30 +6,28 @@ import {
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-// ❌ ลบ Dropdown import ออก
 import { useSelector } from 'react-redux';
 import { RootState } from '../../redux/store';
 import { COLORS } from '../../common';
-import {  baseUrlAPI } from '../../common/SD';
+import { baseUrlAPI } from '../../common/SD';
 
 // API
 import { useCreateUpdateMutation, useEditUpdateMutation } from '../../redux/apis/issueUpdateApi'; 
-
-// ❌ ลบ STATUS_OPTIONS ออก
 
 export default function IssueUpdateScreen() {
     const navigation = useNavigation();
     const route = useRoute<any>();
     
-    // รับค่า Params
     const { issueId, currentStatus, mode = 'CREATE', updateItem } = route.params;
 
     const userInfo = useSelector((state: RootState) => state.userAuthStore);
-    const techId = userInfo?.id || userInfo?.nameid;
+    // ตรวจสอบว่า userId เก็บอยู่ใน field ไหน (id หรือ nameid)
+    const userId = userInfo?.id || userInfo?.nameid;
 
     // --- State ---
-    const [description, setDescription] = useState('');
-    // เรายังเก็บตัวแปร newStatus ไว้เพื่อส่งให้ API แต่ค่าจะเป็นค่าเดิมเสมอ (ไม่ให้เปลี่ยนในหน้านี้)
+    // ✅ แก้ไข 1: เปลี่ยนชื่อ state จาก description เป็น comment
+    const [comment, setComment] = useState('');
+    
     const [newStatus] = useState(currentStatus || 'InProgress'); 
     const [image, setImage] = useState<string | null>(null); 
     const [oldImageUrl, setOldImageUrl] = useState<string | null>(null); 
@@ -41,8 +39,9 @@ export default function IssueUpdateScreen() {
     // Init Data for Edit Mode
     useEffect(() => {
         if (mode === 'EDIT' && updateItem) {
-            setDescription(updateItem.description);
-            // แสดงรูปเดิม
+            // ✅ แก้ไข 2: ใช้ updateItem.comment แทน description
+            setComment(updateItem.comment);
+            
             if (updateItem.imagePath) {
                  const url = updateItem.imagePath.startsWith('http') 
                     ? updateItem.imagePath 
@@ -54,9 +53,7 @@ export default function IssueUpdateScreen() {
 
     const pickImage = async () => {
         let result = await ImagePicker.launchImageLibraryAsync({
-              // ✅ [FIXED] ใช้ MediaType แทน MediaTypeOptions (เพื่อแก้ Error)
                 mediaTypes: ['images', 'videos'],
-             
         });
 
         if (!result.canceled) {
@@ -66,7 +63,8 @@ export default function IssueUpdateScreen() {
     };
 
     const handleSubmit = async () => {
-        if (!description) {
+        // ✅ แก้ไข 3: เช็คค่า comment
+        if (!comment) {
             Alert.alert("แจ้งเตือน", "กรุณาระบุรายละเอียด");
             return;
         }
@@ -76,9 +74,9 @@ export default function IssueUpdateScreen() {
                 // === Logic สร้างใหม่ ===
                 const payload: any = {
                     issueId: issueId,
-                    technicianId: techId,
-                    description: description,
-                    newStatus: newStatus, // ส่งค่าเดิมไป (หรือค่า InProgress)
+                    // userId: userId, // Backend อาจจะดึงจาก Token เอง ไม่ต้องส่งไป
+                    comment: comment, // ✅ แก้ไข 4: ส่ง comment ไป
+                    newStatus: newStatus, 
                 };
                 if (image) payload.image = { uri: image };
 
@@ -89,7 +87,7 @@ export default function IssueUpdateScreen() {
                 // === Logic แก้ไข ===
                 const payload: any = {
                     id: updateItem.id, 
-                    description: description,
+                    comment: comment, // ✅ แก้ไข 5: ส่ง comment ไป
                 };
                 if (image) payload.newImage = { uri: image };
 
@@ -123,8 +121,6 @@ export default function IssueUpdateScreen() {
 
             <ScrollView contentContainerStyle={{ padding: 20 }}>
                 
-                {/* ❌ เอาส่วน Dropdown เลือก Status ออกไปแล้ว */}
-
                 <Text style={styles.label}>รายละเอียด:</Text>
                 <TextInput
                     style={styles.textArea}
@@ -132,8 +128,9 @@ export default function IssueUpdateScreen() {
                     multiline
                     numberOfLines={6}
                     textAlignVertical="top"
-                    value={description}
-                    onChangeText={setDescription}
+                    // ✅ แก้ไข 6: bind กับ state comment
+                    value={comment}
+                    onChangeText={setComment}
                 />
 
                 <Text style={styles.label}>รูปภาพ:</Text>
@@ -157,6 +154,7 @@ export default function IssueUpdateScreen() {
 }
 
 const styles = StyleSheet.create({
+    // ... (styles เดิม ไม่ต้องแก้)
     container: { flex: 1, backgroundColor: '#fff' },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 15, paddingTop: 50, paddingBottom: 15, borderBottomWidth: 1, borderColor: '#eee' },
     headerTitle: { fontSize: 18, fontWeight: 'bold' },

@@ -1,7 +1,7 @@
 import UserModel  from "./userModel";
 import { issueCategoryModel } from "./issueCategoryModel";
 import { locationModel } from "./locationModel";
-import { issueUpdateModel } from "./issueUpdateModel";
+import { IssueUpdateModel } from "./issueUpdateModel";
 import { ratingModel } from "./ratingModel";
 
 export interface issueModel {
@@ -35,6 +35,6 @@ export interface issueModel {
   assignedToDepartment?: string;
   assignedToExpertise?: string;
 
-  updates?: issueUpdateModel[];
+  updates?: IssueUpdateModel[];
   ratings?: ratingModel[];
 }

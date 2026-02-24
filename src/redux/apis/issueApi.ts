@@ -3,7 +3,7 @@ import { baseUrlAPI } from "../../common/SD";
 import { apiResponse } from "../../interfaces";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const issueApi = createApi({
+export const issueApi = createApi({
   reducerPath: "issueApi",
   baseQuery: fetchBaseQuery({
     baseUrl: baseUrlAPI,
@@ -15,10 +15,11 @@ const issueApi = createApi({
       return headers;
     },
   }),
-  // ✅ เพิ่ม Tag "Technicians" เพื่อจัดการ Cache ของรายชื่อช่าง
-  tagTypes: ["Issues", "Technicians", "IssueUpdate"],
+  // ✅ สำคัญ: ต้องประกาศ Tag ทั้งหมดที่นี่ รวมทั้ง "IssueUpdate" ที่ไฟล์ลูกจะใช้ด้วย
+  tagTypes: ["Issues", "Technicians", "IssueUpdate"], 
+  
   endpoints: (builder) => ({
-    // 1. Get My Issues
+    // 1. ดึงงานของฉัน
     getMyIssues: builder.query<apiResponse, void>({
       query: () => ({
         url: "Issue/my",
@@ -27,7 +28,7 @@ const issueApi = createApi({
       providesTags: ["Issues"],
     }),
 
-    // 2. Get All Issues
+    // 2. ดึงงานทั้งหมด (Admin/Engineer)
     getAllIssues: builder.query<apiResponse, void>({
       query: () => ({
         url: "Issue",
@@ -36,7 +37,7 @@ const issueApi = createApi({
       providesTags: ["Issues"],
     }),
 
-    // 3. Get Issue Detail
+    // 3. ดูรายละเอียดงาน
     getIssueById: builder.query<apiResponse, number>({
       query: (id) => ({
         url: `Issue/${id}`,
@@ -45,7 +46,7 @@ const issueApi = createApi({
       providesTags: (result, error, id) => [{ type: "Issues", id }],
     }),
 
-    // 4. Create Issue
+    // 4. แจ้งซ่อม (User)
     createIssue: builder.mutation<apiResponse, FormData>({
       query: (formData) => ({
         url: "Issue",
@@ -55,7 +56,7 @@ const issueApi = createApi({
       invalidatesTags: ["Issues"],
     }),
 
-    // 5. Update Issue (User)
+    // 5. แก้ไขงาน (User)
     updateIssueByUser: builder.mutation<apiResponse, FormData>({
       query: (formData) => ({
         url: "Issue/user",
@@ -65,20 +66,21 @@ const issueApi = createApi({
       invalidatesTags: ["Issues"],
     }),
 
-    // 6. Update Status (Admin)
+    // 6. อัปเดตสถานะ (Admin/Engineer)
     updateIssueStatus: builder.mutation<apiResponse, any>({
       query: (statusData) => ({
         url: "Issue/status",
         method: "PUT",
         body: statusData,
       }),
+      // รีเฟรชลิสต์งาน และ งานที่เจาะจง
       invalidatesTags: (result, error, arg) => [
         "Issues",
         { type: "Issues", id: arg.id },
       ],
     }),
 
-    // 7. Delete Issue
+    // 7. ลบงาน
     deleteIssue: builder.mutation<apiResponse, number>({
       query: (id) => ({
         url: `Issue/${id}`,
@@ -88,26 +90,25 @@ const issueApi = createApi({
     }),
 
     // ============================================================
-    // ✅ 8. Get Technicians (เพิ่มใหม่: ดึงรายชื่อช่าง)
+    // ส่วนเสริมสำหรับ Admin (มอบหมายงาน)
     // ============================================================
+    
+    // 8. ดึงรายชื่อช่าง
     getTechnicians: builder.query<apiResponse, void>({
       query: () => ({
-        url: "Auth/technicians", // ต้องตรงกับ AuthController -> [HttpGet("technicians")]
+        url: "Auth/technicians",
         method: "GET",
       }),
       providesTags: ["Technicians"],
     }),
 
-    // ============================================================
-    // ✅ 9. Assign Issue (เพิ่มใหม่: มอบหมายงานให้ช่าง)
-    // ============================================================
-    assignIssue: builder.mutation<apiResponse, { issueId: number; assignedToId: string }>({
+    // 9. มอบหมายงานให้ช่าง (Assign)
+    assignIssue: builder.mutation<apiResponse, { issueId: number; assignedToId: string | null }>({
       query: (data) => ({
-        url: "Issue/assign", // ต้องตรงกับ IssueController -> [HttpPut("assign")]
+        url: "Issue/assign",
         method: "PUT",
         body: data,
       }),
-      // เมื่อ Assign เสร็จ ให้รีเฟรชข้อมูล Issues และ Detail ของงานนั้นๆ
       invalidatesTags: (result, error, arg) => [
         "Issues",
         { type: "Issues", id: arg.issueId },
@@ -117,6 +118,7 @@ const issueApi = createApi({
   }),
 });
 
+// Export Hooks
 export const {
   useGetMyIssuesQuery,
   useGetAllIssuesQuery,
@@ -125,8 +127,6 @@ export const {
   useUpdateIssueByUserMutation,
   useUpdateIssueStatusMutation,
   useDeleteIssueMutation,
-  
-  // ✅ Export Hooks ที่เพิ่มมาใหม่
   useGetTechniciansQuery,
   useAssignIssueMutation,
 } = issueApi;

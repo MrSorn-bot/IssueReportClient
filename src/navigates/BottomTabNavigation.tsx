@@ -8,7 +8,7 @@ import { RootState } from "../redux/store";
 // Import Screen ตรงๆ เพื่อแก้ปัญหา Profile โชว์ Home
 import HomeScreen from "../screen/HomeScreen";
 import ProfileScreen from "../screen/ProfileScreen";
-import AdminIssueListScreen from "../screen/Issue/AdminIssueListScreen";
+import AdminIssueListScreen from "../components/admin/AdminIssueListScreen";
 import IssueReportScreen from "../screen/User/UserIssueHomeScreen";
 import UserIssueHomeScreen from "../screen/User/UserIssueHomeScreen";
 

@@ -5,40 +5,43 @@ import {
   TouchableOpacity,
   Alert,
   ScrollView,
+  StyleSheet,
+  Dimensions,
+  StatusBar,
 } from "react-native";
 import React from "react";
-import { AntDesign } from "@expo/vector-icons";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-import styles from "./ProfileScreen.style";
-import { COLORS } from "../common";
-import { RootStackParamList } from "../navigates/typeRootStack";
+import { AntDesign, MaterialCommunityIcons, Ionicons, FontAwesome5 } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useDispatch, useSelector } from "react-redux";
+import { SafeAreaView } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+// Import Configs & Redux
+import { COLORS } from "../common";
+import { SD_Roles } from "../common/SD";
+import { RootStackParamList } from "../navigates/typeRootStack";
 import { userModel } from "../interfaces";
 import { RootState } from "../redux/store";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { logoutUser } from "../redux/userAuthSlice";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { SD_Roles } from "../common/SD";
 
 // Import API
 import issueApi from "../redux/apis/issueApi";
 import issueCategoryApi from "../redux/apis/issueCategoryApi";
 import locationApi from "../redux/apis/locationApi";
 
+const { width } = Dimensions.get("window");
+
+// ✅ กำหนดสีม่วงอ่อนที่เราต้องการใช้
+const LIGHT_PURPLE_BG = "#F3E5F5"; // หรือลอง #EDE7F6, #D1C4E9 ตามชอบ
+const DARK_PURPLE_TEXT = "#5E35B1"; // สีข้อความเข้มเพื่อให้ตัดกับพื้นหลังอ่อน
+
 export default function ProfileScreen() {
   const dispatch = useDispatch();
-  
-  // หมายเหตุ: อย่าลืมเพิ่ม EngineerDashboardScreen ลงใน RootStackParamList ในไฟล์ typeRootStack.ts ด้วยนะครับ
-  const navigation =
-    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const userData: userModel = useSelector((state: RootState) => state.userAuthStore);
 
-  const userData: userModel = useSelector(
-    (state: RootState) => state.userAuthStore
-  );
-
-  // ฟังก์ชัน Logout
+  // --- LOGIC ---
   const userLogout = async () => {
     try {
       await AsyncStorage.removeItem("token");
@@ -46,7 +49,7 @@ export default function ProfileScreen() {
       dispatch(issueApi.util.resetApiState());
       dispatch(issueCategoryApi.util.resetApiState());
       dispatch(locationApi.util.resetApiState());
-      
+
       navigation.reset({
         index: 0,
         routes: [{ name: "Login" }],
@@ -58,143 +61,312 @@ export default function ProfileScreen() {
 
   const logout = () => {
     Alert.alert(
-      "Logout",
-      "Are you sure you want to logout?",
+      "ลงชื่อออก",
+      "คุณต้องการออกจากระบบใช่หรือไม่?",
       [
-        { text: "Cancel", style: "cancel" },
-        { text: "Continue", onPress: () => userLogout(), style: "destructive" },
+        { text: "ยกเลิก", style: "cancel" },
+        { text: "ยืนยัน", onPress: () => userLogout(), style: "destructive" },
       ],
       { cancelable: true }
     );
   };
 
-  // ✅ ฟังก์ชันสำหรับเรนเดอร์เมนูตาม Role
+  // Helper สำหรับสร้างปุ่มเมนู
+  const MenuItem = ({ icon, color, label, onPress, subLabel }: any) => (
+    <TouchableOpacity style={styles.menuRow} onPress={onPress}>
+      <View style={[styles.iconContainer, { backgroundColor: `${color}15` }]}>
+        {icon}
+      </View>
+      <View style={styles.menuTextContainer}>
+        <Text style={styles.menuLabel}>{label}</Text>
+        {subLabel && <Text style={styles.menuSubLabel}>{subLabel}</Text>}
+      </View>
+      <MaterialCommunityIcons name="chevron-right" size={24} color="#C4C4C4" />
+    </TouchableOpacity>
+  );
+
+  // ✅ RENDER MENU
   const renderRoleBasedMenu = () => {
-    const role = userData.role; 
+    const role = userData.role;
 
     return (
-      <>
-        {/* ==================================================== */}
-        {/* 1. เมนูสำหรับ ADMIN (ผู้ดูแลระบบ) เท่านั้น */}
-        {/* ==================================================== */}
+      <View style={styles.menuSection}>
+        {/* ================= ADMIN ZONE ================= */}
         {role === SD_Roles.ADMIN && (
-          <View>
-            <Text style={{ marginLeft: 20, marginBottom: 10, color: '#999', fontSize: 12 }}>
-              Management (Admin)
-            </Text>
-            <TouchableOpacity onPress={() => navigation.navigate("AdminDashboardScreen")}>
-              <View style={styles.menuItem(0.2)}>
-                <AntDesign name="environment" color={COLORS.primary} size={24} />
-                <Text style={styles.menuText}>Admin Dashboard</Text>
-              </View>
-            </TouchableOpacity>
-  
-            <View style={{ height: 1, backgroundColor: '#eee', marginVertical: 10 }} />
+          <View style={styles.menuGroup}>
+            <Text style={styles.sectionHeader}>ADMINISTRATION</Text>
+            <View style={styles.cardContainer}>
+              <MenuItem
+                icon={<MaterialCommunityIcons name="view-dashboard" size={22} color={COLORS.primary} />}
+                color={COLORS.primary}
+                label="Admin Dashboard"
+                subLabel="จัดการระบบและผู้ใช้งาน"
+                onPress={() => navigation.navigate("AdminDashboardScreen")}
+              />
+            </View>
           </View>
         )}
 
-        {/* ==================================================== */}
-        {/* 2. เมนูสำหรับ TECHNICIAN (ช่างซ่อม / ENGINEER) */}
-        {/* ==================================================== */}
+        {/* ================= ENGINEER ZONE ================= */}
         {role === SD_Roles.ENGINEER && (
-          <View>
-             <Text style={{ marginLeft: 20, marginBottom: 10, color: '#999', fontSize: 12 }}>
-                Workplace (Engineer)
-             </Text>
-             
-             {/* ✅ เพิ่มปุ่ม Engineer Dashboard */}
-             <TouchableOpacity onPress={() => navigation.navigate("EngineerDashboardScreen" as any)}>
-               <View style={styles.menuItem(0.2)}>
-                 {/* ใช้ไอคอน tool สื่อถึงเครื่องมือช่าง */}
-                 <AntDesign name="tool" color={COLORS.primary} size={24} />
-                 <Text style={styles.menuText}>Engineer Dashboard</Text>
-               </View>
-             </TouchableOpacity>
-
-             <View style={{ height: 1, backgroundColor: '#eee', marginVertical: 10 }} />
+          <View style={styles.menuGroup}>
+            <Text style={styles.sectionHeader}>WORKPLACE</Text>
+            <View style={styles.cardContainer}>
+              <MenuItem
+                icon={<FontAwesome5 name="tools" size={20} color="#FF9800" />}
+                color="#FF9800"
+                label="Engineer Dashboard"
+                subLabel="รายการงานซ่อมและสถานะงาน"
+                onPress={() => navigation.navigate("EngineerDashboardScreen" as any)}
+              />
+            </View>
           </View>
         )}
 
-        {/* ==================================================== */}
-        {/* 3. เมนูสำหรับ USER (ผู้ใช้งานทั่วไป) หรือ ทุกคน */}
-        {/* ==================================================== */}
-        
-        {/* ปุ่ม Logout (ทุกคนต้องมี) */}
-        <TouchableOpacity onPress={() => logout()}>
-          <View style={styles.menuItem(0.2)}>
-            <AntDesign name="logout" color={COLORS.primary} size={24} />
-            <Text style={styles.menuText}>Logout</Text>
+        {/* ================= GENERAL ZONE ================= */}
+        <View style={styles.menuGroup}>
+          <Text style={styles.sectionHeader}>GENERAL</Text>
+          <View style={styles.cardContainer}>
+            <TouchableOpacity style={styles.logoutRow} onPress={logout}>
+              <View style={[styles.iconContainer, { backgroundColor: "#FFEBEE" }]}>
+                <AntDesign name="logout" size={20} color="#D32F2F" />
+              </View>
+              <Text style={styles.logoutLabel}>Logout</Text>
+            </TouchableOpacity>
           </View>
-        </TouchableOpacity>
-      </>
+        </View>
+      </View>
     );
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.white }}>
-      <View style={styles.container}>
-        {/* --- Header Image --- */}
-        <View style={{ width: "100%" }}>
-          <Image source={require("../Images/space.jpg")} style={styles.cover} />
+    <View style={styles.container}>
+      {/* ✅ ปรับ StatusBar ให้เข้ากับพื้นหลังสีอ่อน */}
+      <StatusBar barStyle="dark-content" backgroundColor={LIGHT_PURPLE_BG} />
+      
+      <ScrollView 
+        contentContainerStyle={{ paddingBottom: 40 }} 
+        showsVerticalScrollIndicator={false}
+        style={styles.scrollView}
+      >
+        {/* ✅ HEADER แบบเรียบๆ บนพื้นหลังสีม่วงอ่อน */}
+        <View style={styles.flatHeaderContainer}>
+          <Text style={styles.appTitle}>Maintenance System</Text>
+          <Text style={styles.appSubtitle}>จัดการงานแจ้งซ่อมอย่างมืออาชีพ</Text>
         </View>
 
-        <View style={styles.profileContainer}>
-          {/* --- Profile Image --- */}
-          <Image
-            source={require("../Images/profile.jpeg")}
-            style={styles.profile}
-          />
+        {/* --- PROFILE CARD (FLOATING) --- */}
+        <View style={styles.profileCard}>
+          <View style={styles.avatarContainer}>
+            <Image
+              source={require("../Images/profile.jpeg")}
+              style={styles.avatar}
+            />
+          </View>
 
-          {/* --- Name --- */}
-          <Text style={styles.name}>
-            {userData.id
-              ? `${userData.firstName} ${userData.lastName}`
-              : "Please login into your account"}
-          </Text>
-
-          {/* --- Role Badge (แสดง Role ให้ชัดเจน) --- */}
-          {userData.id && (
-            <View style={{ 
-              backgroundColor: '#f0f0f0', 
-              paddingHorizontal: 10, 
-              paddingVertical: 4, 
-              borderRadius: 10,
-              alignSelf: 'center',
-              marginBottom: 10 
-            }}>
-              <Text style={{ color: COLORS.gray, fontSize: 12, fontWeight: 'bold' }}>
-                {userData.role}
-              </Text>
-            </View>
-          )}
-
-          {/* --- Login Button (กรณีไม่ได้ Login) --- */}
-          {!userData.id ? (
-            <TouchableOpacity onPress={() => navigation.navigate("Login")}>
-              <View style={styles.loginBtn}>
-                <Text style={styles.menuText}>L O G I N</Text>
-              </View>
-            </TouchableOpacity>
-          ) : (
-             // แสดง Email แทนปุ่ม Login
-            <View style={styles.loginBtn}>
-              <Text style={styles.menuText}>{userData.email}</Text>
-            </View>
-          )}
-
-          {/* --- Menu Options --- */}
-          {userData.id && (
-            <ScrollView style={{ width: "100%", marginTop: 20 }}>
-              <View style={styles.menuWrapper}>
+          <View style={styles.profileInfo}>
+            {userData.id ? (
+              <>
+                <Text style={styles.userName}>
+                  {userData.firstName} {userData.lastName}
+                </Text>
+                <Text style={styles.userEmail}>{userData.email}</Text>
                 
-                {/* ✅ เรียกใช้ฟังก์ชันแสดงเมนูตาม Role */}
-                {renderRoleBasedMenu()}
-
-              </View>
-            </ScrollView>
-          )}
+                {/* Role Badge */}
+                <View style={styles.roleBadge}>
+                  <MaterialCommunityIcons name="shield-account" size={14} color={COLORS.white} style={{marginRight: 4}} />
+                  <Text style={styles.roleText}>{userData.role}</Text>
+                </View>
+              </>
+            ) : (
+              <TouchableOpacity onPress={() => navigation.navigate("Login")} style={styles.loginButton}>
+                <Text style={styles.loginButtonText}>เข้าสู่ระบบ (Login)</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
-      </View>
-    </SafeAreaView>
+
+        {/* --- MENU LIST --- */}
+        {userData.id && renderRoleBasedMenu()}
+
+        {/* --- FOOTER VERSION --- */}
+
+      </ScrollView>
+    </View>
   );
 }
+
+// ================= STYLES =================
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    // ✅ ใช้สีพื้นหลังม่วงอ่อนทั้งหมด
+    backgroundColor: LIGHT_PURPLE_BG, 
+  },
+  scrollView: {
+    flex: 1,
+  },
+  
+  // ✅ Styles ใหม่สำหรับ Header แบบเรียบ
+  flatHeaderContainer: {
+    alignItems: 'center',
+    paddingTop: 60, // พื้นที่สำหรับ Status Bar ด้านบน
+    paddingBottom: 20,
+  },
+  appTitle: {
+    color: DARK_PURPLE_TEXT, // เปลี่ยนสีข้อความให้เข้มขึ้น
+    fontSize: 22,
+    fontWeight: 'bold',
+  },
+  appSubtitle: {
+    color: '#7E57C2', // สีม่วงกลางๆ
+    fontSize: 14,
+    marginTop: 5,
+  },
+  
+  // Profile Card Style
+  profileCard: {
+    backgroundColor: '#FFF',
+    marginHorizontal: 20,
+    // ✅ ลด marginTop ลงเพราะไม่มี Header โค้งๆ แล้ว
+    marginTop: 10, 
+    borderRadius: 16,
+    paddingVertical: 25,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    // Shadow
+    shadowColor: "#5E35B1", // เปลี่ยนสีเงาเป็นโทนม่วงให้เข้ากัน
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 5,
+    marginBottom: 20,
+  },
+  avatarContainer: {
+    position: 'relative',
+    marginBottom: 15,
+  },
+  avatar: {
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    borderWidth: 4,
+    borderColor: '#FFF', 
+  },
+  profileInfo: {
+    alignItems: 'center',
+  },
+  userName: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 4,
+  },
+  userEmail: {
+    fontSize: 14,
+    color: '#757575',
+    marginBottom: 12,
+  },
+  roleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    // ✅ เปลี่ยนสี Badge เป็นโทนม่วง (หรือจะใช้ COLORS.primary เหมือนเดิมก็ได้)
+    backgroundColor: DARK_PURPLE_TEXT, 
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  roleText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+  loginButton: {
+    backgroundColor: DARK_PURPLE_TEXT, // ปรับสีปุ่มให้เข้า Theme
+    paddingHorizontal: 30,
+    paddingVertical: 10,
+    borderRadius: 25,
+  },
+  loginButtonText: {
+    color: '#FFF',
+    fontWeight: 'bold',
+  },
+
+  // Menu Section Styles
+  menuSection: {
+    paddingHorizontal: 20,
+  },
+  menuGroup: {
+    marginBottom: 20,
+  },
+  sectionHeader: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    // ✅ เปลี่ยนสีหัวข้อ Section เป็นโทนม่วง
+    color: '#9575CD', 
+    marginBottom: 10,
+    marginLeft: 10,
+    letterSpacing: 1,
+  },
+  cardContainer: {
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    overflow: 'hidden',
+    shadowColor: "#5E35B1", // เงาโทนม่วง
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 5,
+    elevation: 2,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 15,
+    paddingHorizontal: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3E5F5', // เส้นคั่นสีม่วงอ่อนจางๆ
+  },
+  iconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 15,
+  },
+  menuTextContainer: {
+    flex: 1,
+  },
+  menuLabel: {
+    fontSize: 16,
+    color: '#333',
+    fontWeight: '500',
+  },
+  menuSubLabel: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 2,
+  },
+  
+  // Logout Specific
+  logoutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 15,
+    paddingHorizontal: 15,
+  },
+  logoutLabel: {
+    fontSize: 16,
+    color: '#D32F2F', // สีแดง
+    fontWeight: '600',
+  },
+
+  // Version Footer
+  versionText: {
+    textAlign: 'center',
+    color: '#B39DDB', // สีม่วงจางๆ
+    fontSize: 12,
+    marginTop: 10,
+  }
+});

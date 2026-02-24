@@ -1,26 +1,47 @@
-// src/redux/apis/issueUpdateApi.ts
+import { issueApi } from './issueApi';
 
-// ✅ 1. Import issueApi ตัวหลักเข้ามา
-import issueApi from './issueApi'; // ตรวจสอบ path ให้ถูกต้องว่าไฟล์ issueApi อยู่ไหน
-import { CreateUpdatePayload, EditUpdatePayload } from '../../interfaces/issueUpdateModel';
+// กำหนด Type ของข้อมูลที่จะรับมาจากหน้าจอ
+export interface CreateUpdatePayload {
+  issueId: number;
+  description: string;
+  newStatus?: string;
+  image?: {
+    uri: string;
+    fileName?: string;
+    mimeType?: string;
+  };
+}
 
-// ✅ 2. ใช้ .injectEndpoints แทน createApi
+export interface EditUpdatePayload {
+  id: number;
+  description: string;
+  newImage?: {
+    uri: string;
+    fileName?: string;
+    mimeType?: string;
+  };
+}
+
 export const issueUpdateApi = issueApi.injectEndpoints({
+  // ✅ ต้องใส่ true เพื่อป้องกัน Error "override already-existing endpointName"
+  overrideExisting: true, 
+  
   endpoints: (builder) => ({
 
-    // 1. ดูประวัติการอัปเดต
+    // 1. ดูประวัติการซ่อม
     getHistoryByIssueId: builder.query<any, number>({
       query: (issueId) => ({
-        url: `IssueUpdate/history/${issueId}`,
+        url: `IssueUpdate/history/${issueId}`, // เช็ค URL Backend ให้ตรง (บางที่อาจจะเป็น `IssueUpdate?issueId=${issueId}`)
         method: 'GET',
       }),
       providesTags: ['IssueUpdate'],
     }),
 
-    // 2. สร้างรายการอัปเดตใหม่
+    // 2. สร้างรายการอัปเดตใหม่ (รับ Object -> แปลงเป็น FormData)
     createUpdate: builder.mutation<any, CreateUpdatePayload>({
       query: (payload) => {
         const formData = new FormData();
+        // แปลงข้อมูลลง FormData
         formData.append('issueId', payload.issueId.toString());
         formData.append('description', payload.description);
         
@@ -29,9 +50,10 @@ export const issueUpdateApi = issueApi.injectEndpoints({
         }
 
         if (payload.image) {
+          // React Native ต้องการ object ที่มี uri, name, type สำหรับการ upload
           formData.append('image', {
             uri: payload.image.uri,
-            type: payload.image.mimeType || 'image/jpeg',
+            type: payload.image.mimeType || 'image/jpeg', // ถ้าไม่มี type ให้ default เป็น jpeg
             name: payload.image.fileName || 'update.jpg',
           } as any);
         }
@@ -42,8 +64,7 @@ export const issueUpdateApi = issueApi.injectEndpoints({
           body: formData,
         };
       },
-      // ✅ ตอนนี้ทำงานได้แล้ว! เพราะใช้ Store เดียวกัน
-      // เมื่อสร้าง Update เสร็จ จะรีเฟรชประวัติ (IssueUpdate) และรีเฟรชงานหลัก (Issues) ทันที
+      // รีเฟรชประวัติ (IssueUpdate) และรีเฟรชงานหลัก (Issues) เพื่อให้อัปเดตสถานะล่าสุด
       invalidatesTags: ['IssueUpdate', 'Issues'], 
     }),
 
@@ -80,7 +101,6 @@ export const issueUpdateApi = issueApi.injectEndpoints({
       invalidatesTags: ['IssueUpdate'],
     }),
   }),
-  overrideExisting: false, // ป้องกันการทับ endpoints เดิมถ้ามีชื่อซ้ำ
 });
 
 // Export Hooks

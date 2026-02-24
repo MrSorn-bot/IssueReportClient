@@ -5,7 +5,10 @@ export type RootStackParamList = {
   // ✅ อันใหม่: อนุญาตให้ส่ง { screen: "ชื่อหน้า" } ไปได้
   // ใส่ ? เพื่อให้ยังสามารถ navigate("MainTabs") เฉยๆ ได้อยู่
   MainTabs: { screen?: string }; 
-
+AdminIssueListScreen: { 
+    filterStatus?: string[]; // รับเป็น Array ของสถานะ
+    title?: string;          // รับชื่อหัวข้อที่จะแสดง
+  };
   Login: undefined;
   Register: undefined;
   MenuItemDetailScreen: { id: number };
@@ -17,7 +20,6 @@ export type RootStackParamList = {
   LocationUpsertScreen: { id?: number }; // ✅ เพิ่ม
   TechnicianListScreen: undefined; // ✅ เพิ่ม
   TechnicianUpsertScreen: { id?: string }; // ✅ เพิ่ม
-  AdminIssueListScreen: undefined; // ✅ เพิ่ม
   IssueDetailScreen: { id: number }; // ✅ เพิ่ม
   IssueCreateScreen: undefined; // ✅ เพิ่ม
   UserIssueHomeScreen: undefined; // ✅ เพิ่ม
@@ -53,4 +55,10 @@ IssueUpdateListScreen: {
       title: string;
       filterStatus: string[];
   };
+  AdminIssueGroupScreen: undefined; // หน้านี้ไม่ต้องรับค่าอะไร
+  IssueUpdateDetailScreen: { id: number }; // ✅ เพิ่มบรรทัดนี้
+
+  AdminReportScreen: undefined;
+  TechnicianDetailReport: { technicianId: string }; // เพิ่มหน้ารายงานของช่าง
+  
 };

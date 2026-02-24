@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { 
     View, Text, StyleSheet, ScrollView, TouchableOpacity, 
-    Image, ActivityIndicator, Alert, Modal, Linking, Platform, Dimensions 
+    Image, ActivityIndicator, Alert, Linking, Platform, Dimensions 
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { Ionicons, FontAwesome5, MaterialIcons } from '@expo/vector-icons';
-import { Dropdown } from 'react-native-element-dropdown';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -20,8 +19,6 @@ import {
 } from '../../redux/apis/issueApi';
 import { useGetHistoryByIssueIdQuery } from '../../redux/apis/issueUpdateApi';
 
-// Status ที่ช่างสามารถเลือกได้
-const TECH_STATUS_OPTIONS = ['InProgress', 'Completed', 'Cancelled'];
 const { width } = Dimensions.get('window');
 
 export default function TechnicianIssueDetailScreen() {
@@ -31,34 +28,19 @@ export default function TechnicianIssueDetailScreen() {
 
     // --- API HOOKS ---
     const { data: issueData, isLoading: loadIssue, refetch: refetchIssue } = useGetIssueByIdQuery(id);
-    const { data: historyData, isLoading: loadHistory } = useGetHistoryByIssueIdQuery(id);
+    const { data: historyData } = useGetHistoryByIssueIdQuery(id);
     const [updateStatus, { isLoading: isUpdating }] = useUpdateIssueStatusMutation();
 
     const issue = issueData?.result;
     const history = historyData?.result || [];
 
-    // --- STATE ---
-    const [modalVisible, setModalVisible] = useState(false);
-    const [tempStatus, setTempStatus] = useState('');
-    const [isFocus, setIsFocus] = useState(false);
-
     // --- HELPERS ---
-    // ✅ [FIXED] แก้ไขฟังก์ชันแปลง URL รูปภาพ
     const getFullImageUrl = (path: string | null) => {
         if (!path) return undefined;
         if (path.startsWith('http')) return path; 
-        
-        // 1. ตัด '/api' ออก เพื่อให้ได้ Root URL (เช่น http://10.0.2.2:5001)
         const rootUrl = baseUrlAPI.replace(/\/api\/?$/, ''); 
-        
-        // 2. แปลง Backslash (\) เป็น Forward Slash (/) เผื่อ backend ส่ง path แบบ Windows มา
         let cleanPath = path.replace(/\\/g, '/');
-
-        // 3. เติม / ข้างหน้าถ้าไม่มี
-        if (!cleanPath.startsWith('/')) {
-            cleanPath = `/${cleanPath}`;
-        }
-
+        if (!cleanPath.startsWith('/')) cleanPath = `/${cleanPath}`;
         return `${rootUrl}${cleanPath}`; 
     };
 
@@ -76,18 +58,15 @@ export default function TechnicianIssueDetailScreen() {
     // --- MAP HELPER ---
     const openExternalMap = () => {
         if (!issue?.latitude || !issue?.longitude) return;
-    
         const lat = issue.latitude;
         const lng = issue.longitude;
         const label = issue.title;
-    
         const scheme = Platform.select({ ios: 'maps:0,0?q=', android: 'geo:0,0?q=' });
         const latLng = `${lat},${lng}`;
         const url = Platform.select({
           ios: `${scheme}${label}@${latLng}`,
           android: `${scheme}${latLng}(${label})`
         });
-    
         if (url) Linking.openURL(url);
     };
 
@@ -99,27 +78,113 @@ export default function TechnicianIssueDetailScreen() {
         });
     };
 
-    const handleOpenStatusModal = () => {
-        if (issue) {
-            setTempStatus(issue.status);
-            setModalVisible(true);
-        }
+    // ✅ ฟังก์ชันเปลี่ยนสถานะ (Generic)
+    const changeStatus = (newStatus: string, confirmMessage: string) => {
+        Alert.alert(
+            "ยืนยันการเปลี่ยนสถานะ",
+            confirmMessage,
+            [
+                { text: "ยกเลิก", style: "cancel" },
+                { 
+                    text: "ยืนยัน", 
+                    onPress: async () => {
+                        try {
+                            const payload = { id: issue.id, status: newStatus };
+                            await updateStatus(payload).unwrap();
+                            // Alert.alert("สำเร็จ", "อัปเดตสถานะเรียบร้อย");
+                            refetchIssue();
+                        } catch (error) {
+                            console.error(error);
+                            Alert.alert("ผิดพลาด", "ไม่สามารถอัปเดตสถานะได้");
+                        }
+                    } 
+                }
+            ]
+        );
     };
 
-    const handleSaveStatus = async () => {
-        try {
-            const payload = { id: issue.id, status: tempStatus };
-            await updateStatus(payload).unwrap();
-            Alert.alert("สำเร็จ", "อัปเดตสถานะงานเรียบร้อย");
-            setModalVisible(false);
-            refetchIssue();
-        } catch (error) {
-            console.error(error);
-            Alert.alert("ผิดพลาด", "ไม่สามารถอัปเดตสถานะได้");
+    // --- RENDER ACTION BUTTONS ---
+    const renderActionButtons = () => {
+        const status = issue.status;
+        const isClosed = status === 'Completed' || status === 'Cancelled';
+
+        // 1. ปุ่ม History (แสดงตลอด)
+        const historyBtn = (
+            <TouchableOpacity style={styles.actionBtnPrimary} onPress={goToUpdateList}>
+                <View style={[styles.iconCircle, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+                    <MaterialIcons name="history-edu" size={28} color="#fff" />
+                </View>
+                <Text style={styles.actionBtnText}>ประวัติการซ่อม</Text>
+                <Text style={styles.actionBtnSub}>({history.length} รายการ)</Text>
+            </TouchableOpacity>
+        );
+
+        // 2. ปุ่ม Next Step (Flow ต่อเนื่อง)
+        let nextStepBtn = null;
+
+        if (status === 'Assigned') {
+            nextStepBtn = (
+                <TouchableOpacity 
+                    style={[styles.actionBtnSecondary, { borderColor: COLORS.primary }]} 
+                    onPress={() => changeStatus('InProgress', 'คุณต้องการ "เริ่มงานซ่อม" ใช่หรือไม่?')}
+                    disabled={isUpdating}
+                >
+                    <View style={[styles.iconCircle, { backgroundColor: '#E3F2FD' }]}>
+                        <Ionicons name="play" size={28} color={COLORS.primary} />
+                    </View>
+                    <Text style={[styles.actionBtnText, {color: COLORS.primary}]}>เริ่มงานซ่อม</Text>
+                    <Text style={styles.actionBtnSub}>เปลี่ยนเป็น In Progress</Text>
+                </TouchableOpacity>
+            );
+        } else if (status === 'InProgress') {
+            nextStepBtn = (
+                <TouchableOpacity 
+                    style={[styles.actionBtnSecondary, { borderColor: '#4CAF50' }]} 
+                    onPress={() => changeStatus('Completed', 'คุณต้องการ "ปิดงานซ่อม" ใช่หรือไม่? \n(เมื่อปิดแล้วจะแก้ไขไม่ได้)')}
+                    disabled={isUpdating}
+                >
+                    <View style={[styles.iconCircle, { backgroundColor: '#E8F5E9' }]}>
+                        <Ionicons name="checkmark-done" size={28} color="#4CAF50" />
+                    </View>
+                    <Text style={[styles.actionBtnText, {color: '#4CAF50'}]}>ปิดงานซ่อม</Text>
+                    <Text style={styles.actionBtnSub}>เปลี่ยนเป็น Completed</Text>
+                </TouchableOpacity>
+            );
+        } else if (isClosed) {
+             // งานจบแล้ว
+             nextStepBtn = (
+                <View style={[styles.actionBtnSecondary, { backgroundColor: '#f9f9f9', borderColor: '#eee' }]}>
+                    <View style={[styles.iconCircle, { backgroundColor: '#eee' }]}>
+                        <Ionicons name="lock-closed" size={28} color="#999" />
+                    </View>
+                    <Text style={[styles.actionBtnText, {color: '#999'}]}>งานปิดแล้ว</Text>
+                    <Text style={styles.actionBtnSub}>{status}</Text>
+                </View>
+            );
         }
+
+        return (
+            <View>
+                {/* Row 1: History + Next Step */}
+                <View style={styles.actionGrid}>
+                    {historyBtn}
+                    {nextStepBtn}
+                </View>
+
+                {/* Row 2: Cancel Button (แยกออกมา ถ้างานยังไม่จบ) */}
+                {!isClosed && (
+                    <TouchableOpacity 
+                        style={styles.cancelButton}
+                        onPress={() => changeStatus('Cancelled', 'คุณต้องการ "ยกเลิกงาน" นี้ใช่หรือไม่?')}
+                        disabled={isUpdating}
+                    >
+                        <Text style={styles.cancelButtonText}>ยกเลิกงาน (Cancel)</Text>
+                    </TouchableOpacity>
+                )}
+            </View>
+        );
     };
 
-    const statusDropdownData = TECH_STATUS_OPTIONS.map(s => ({ label: s, value: s }));
 
     // --- LOADING STATE ---
     if (loadIssue) return (
@@ -140,14 +205,13 @@ export default function TechnicianIssueDetailScreen() {
     return (
         <View style={styles.container}>
             
-            {/* --- 1. Header Image Section --- */}
+            {/* --- 1. Header Image --- */}
             <View style={styles.imageHeader}>
                  {issue.imagePath ? (
                     <Image 
                         source={{ uri: getFullImageUrl(issue.imagePath) }} 
                         style={styles.headerImage} 
                         resizeMode="cover"
-                        // เพิ่ม defaultSource หรือ onError เพื่อเช็คกรณีรูปโหลดไม่ได้จริงๆ
                     />
                 ) : (
                     <View style={styles.placeholderImage}>
@@ -156,7 +220,6 @@ export default function TechnicianIssueDetailScreen() {
                     </View>
                 )}
                 
-                {/* Overlay Back Button */}
                 <SafeAreaView style={styles.headerOverlay}>
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButtonCircle}>
                         <Ionicons name="arrow-back" size={24} color="#333" />
@@ -166,10 +229,8 @@ export default function TechnicianIssueDetailScreen() {
 
             <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
                 
-                {/* --- 2. Main Content Card (Overlap Image) --- */}
+                {/* --- 2. Main Content --- */}
                 <View style={styles.contentContainer}>
-                    
-                    {/* Header Info */}
                     <View style={styles.headerRow}>
                         <View style={{flex: 1, paddingRight: 10}}>
                             <Text style={styles.title}>{issue.title}</Text>
@@ -184,7 +245,6 @@ export default function TechnicianIssueDetailScreen() {
 
                     <View style={styles.divider}/>
 
-                    {/* Info Grid */}
                     <View style={styles.infoRow}>
                         <View style={styles.infoItem}>
                             <Ionicons name="person-circle" size={22} color="#666" />
@@ -212,13 +272,11 @@ export default function TechnicianIssueDetailScreen() {
                         </View>
                     </View>
 
-                    {/* Description */}
                     <View style={{ marginTop: 20 }}>
                         <Text style={styles.sectionTitle}>รายละเอียดปัญหา</Text>
                         <Text style={styles.descText}>{issue.description || '-'}</Text>
                     </View>
 
-                    {/* --- 3. Map Section --- */}
                     {(issue.latitude && issue.longitude) && (
                         <View style={styles.mapSection}>
                             <View style={{flexDirection:'row', alignItems:'center', marginBottom:10}}>
@@ -254,63 +312,13 @@ export default function TechnicianIssueDetailScreen() {
                     )}
                 </View>
 
-                {/* --- 4. Technician Actions (Grid) --- */}
+                {/* --- 3. Technician Actions (Flow) --- */}
                 <View style={styles.actionSection}>
                     <Text style={styles.sectionTitleBig}>การจัดการงาน</Text>
-                    <View style={styles.actionGrid}>
-                        <TouchableOpacity style={styles.actionBtnPrimary} onPress={goToUpdateList}>
-                            <View style={styles.iconCircle}>
-                                <MaterialIcons name="history-edu" size={28} color="#fff" />
-                            </View>
-                            <Text style={styles.actionBtnText}>บันทึกประวัติการซ่อม</Text>
-                            <Text style={styles.actionBtnSub}>({history.length} รายการ)</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity style={styles.actionBtnSecondary} onPress={handleOpenStatusModal}>
-                            <View style={[styles.iconCircle, { backgroundColor: '#E3F2FD' }]}>
-                                <MaterialIcons name="published-with-changes" size={28} color={COLORS.primary} />
-                            </View>
-                            <Text style={[styles.actionBtnText, {color: '#333'}]}>เปลี่ยนสถานะ</Text>
-                            <Text style={styles.actionBtnSub}>{issue.status}</Text>
-                        </TouchableOpacity>
-                    </View>
+                    {renderActionButtons()}
                 </View>
 
             </ScrollView>
-
-            {/* --- MODAL CHANGE STATUS --- */}
-            <Modal visible={modalVisible} animationType="fade" transparent>
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
-                        <Text style={styles.modalHeader}>อัปเดตสถานะงาน</Text>
-                        <Text style={styles.inputLabel}>สถานะปัจจุบัน: <Text style={{fontWeight:'bold'}}>{issue.status}</Text></Text>
-                        
-                        <Dropdown
-                            style={[styles.dropdown, isFocus && { borderColor: COLORS.primary }]}
-                            placeholderStyle={{color:'#999'}}
-                            selectedTextStyle={{color:'#333'}}
-                            data={statusDropdownData}
-                            labelField="label"
-                            valueField="value"
-                            placeholder="เลือกสถานะใหม่"
-                            value={tempStatus}
-                            onChange={item => setTempStatus(item.value)}
-                            onFocus={() => setIsFocus(true)}
-                            onBlur={() => setIsFocus(false)}
-                        />
-
-                        <View style={styles.modalActions}>
-                            <TouchableOpacity style={[styles.modalBtn, styles.cancelBtn]} onPress={() => setModalVisible(false)}>
-                                <Text style={styles.btnTextCancel}>ยกเลิก</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={[styles.modalBtn, styles.saveBtn]} onPress={handleSaveStatus} disabled={isUpdating}>
-                                {isUpdating ? <ActivityIndicator color="#fff"/> : <Text style={styles.btnTextSave}>ยืนยัน</Text>}
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-                </View>
-            </Modal>
-
         </View>
     );
 }
@@ -365,28 +373,25 @@ const styles = StyleSheet.create({
     actionSection: { padding: 20 },
     sectionTitleBig: { fontSize: 18, fontWeight: 'bold', color: '#333', marginBottom: 15, marginLeft: 5 },
     actionGrid: { flexDirection: 'row', gap: 15 },
+    
+    // Buttons
     actionBtnPrimary: { 
         flex: 1, backgroundColor: COLORS.primary || '#4A90E2', borderRadius: 16, padding: 15, 
         alignItems: 'center', shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, elevation: 3 
     },
     actionBtnSecondary: { 
         flex: 1, backgroundColor: '#fff', borderRadius: 16, padding: 15, 
-        alignItems: 'center', shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, elevation: 2 
+        alignItems: 'center', shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, elevation: 2,
+        borderWidth: 2, borderColor: '#eee'
     },
-    iconCircle: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center', marginBottom: 10 },
+    iconCircle: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginBottom: 10 },
     actionBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
     actionBtnSub: { color: 'rgba(255,255,255,0.8)', fontSize: 12, marginTop: 2 },
 
-    // Modal
-    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 20 },
-    modalContent: { backgroundColor: '#fff', borderRadius: 16, padding: 25, elevation: 10 },
-    modalHeader: { fontSize: 18, fontWeight: 'bold', marginBottom: 20, textAlign: 'center' },
-    inputLabel: { fontSize: 14, color: '#666', marginBottom: 10 },
-    dropdown: { height: 50, borderColor: '#ccc', borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, marginBottom: 20 },
-    modalActions: { flexDirection: 'row', gap: 15 },
-    modalBtn: { flex: 1, padding: 12, borderRadius: 8, alignItems: 'center' },
-    cancelBtn: { backgroundColor: '#f0f0f0' },
-    saveBtn: { backgroundColor: COLORS.primary || '#007AFF' },
-    btnTextCancel: { color: '#333', fontWeight: 'bold' },
-    btnTextSave: { color: '#fff', fontWeight: 'bold' },
+    // Cancel Button
+    cancelButton: {
+        marginTop: 15, backgroundColor: '#FFEBEE', padding: 15, borderRadius: 12,
+        alignItems: 'center', borderWidth: 1, borderColor: '#FFCDD2'
+    },
+    cancelButtonText: { color: '#D32F2F', fontWeight: 'bold', fontSize: 16 }
 });

@@ -2,11 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { Picker } from '@react-native-picker/picker'; // ต้องลง: npm install @react-native-picker/picker
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { AntDesign } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../common';
 import { SD_Roles } from '../../common/SD';
 import { useCreateUserMutation, useUpdateUserMutation, useGetUserByIdQuery } from '../../redux/apis/userApi';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
 
 export default function UserCreateUpdateScreen() {
     const navigation = useNavigation();
@@ -98,7 +99,7 @@ export default function UserCreateUpdateScreen() {
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => navigation.goBack()}>
-                    <AntDesign name="arrowleft" size={24} color="#333" />
+                    <Ionicons name="arrow-back" size={24} color="#333" />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>
                     {isEditMode ? "Edit User" : "Create New User"}

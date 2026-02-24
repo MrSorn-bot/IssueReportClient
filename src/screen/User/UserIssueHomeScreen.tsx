@@ -78,8 +78,8 @@ export default function UserIssueHomeScreen({ navigation }: any) {
             
             {/* Header */}
             <View style={styles.header}>
-                <Text style={styles.greeting}>สวัสดี, {userData?.firstName || 'ผู้ใช้งาน'}</Text>
-                <Text style={styles.subGreeting}>ต้องการความช่วยเหลือด้านไหนครับ?</Text>
+                <Text style={styles.greeting}>สวัสดีคูณ {userData?.firstName || 'ผู้ใช้งาน'}</Text>
+                <Text style={styles.subGreeting}>ต้องการความช่วยเหลือด้านไหนครับ</Text>
             </View>
 
             {/* 1. ปุ่มแจ้งซ่อมใหม่ (เด่นที่สุด) */}
