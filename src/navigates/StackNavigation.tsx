@@ -126,12 +126,12 @@ export default function StackNavigation() {
         <Stack.Screen
           name="AdminDashboardScreen"
           component={AdminDashboardScreen}
-          options={{ title: "Admin Dashboard" }}
+          options={{ headerShown: false  }}
         />
         <Stack.Screen
           name="AdminIssueListScreen"
           component={AdminIssueListScreen}
-          options={{ title: "รายการงานทั้งหมด" }}
+          options={{ headerShown: false  }}
         />
         <Stack.Screen
           name="AdminIssueDetailScreen"
@@ -141,7 +141,7 @@ export default function StackNavigation() {
         <Stack.Screen
           name="AdminIssueGroupScreen"
           component={AdminIssueGroupScreen}
-          options={{ title: "กลุ่มงานซ่อม" }}
+          options={{ headerShown: false  }}
         />
         <Stack.Screen
           name="EngineerMyJobsScreen"
@@ -251,6 +251,7 @@ export default function StackNavigation() {
     component={AdminReportScreen} 
     options={{ headerShown: false }} 
 />
+ 
       </Stack.Navigator>
     </GestureHandlerRootView>
   );

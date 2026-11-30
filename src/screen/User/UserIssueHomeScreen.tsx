@@ -1,8 +1,8 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react'; // ✅ เพิ่ม useEffect, useRef
 import { 
-  View, Text, TouchableOpacity, StyleSheet, ScrollView, StatusBar 
+  View, Text, TouchableOpacity, StyleSheet, ScrollView, StatusBar, Alert 
 } from 'react-native';
-import { Ionicons, MaterialIcons, FontAwesome5 } from '@expo/vector-icons';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,8 +14,10 @@ export default function UserIssueHomeScreen({ navigation }: any) {
   const userData = useSelector((state: RootState) => state.userAuthStore);
   const isAuthenticated = !!(userData && userData.id); 
 
-  // เรียก API เพื่อเอาตัวเลขมาโชว์ Badge (ถ้าต้องการ)
   const { data, refetch } = useGetMyIssuesQuery(undefined, { skip: !isAuthenticated });
+
+  // ✅ 1. ใช้ Ref เพื่อเก็บสถานะงานล่าสุดไว้เปรียบเทียบ (ป้องกันการแจ้งเตือนซ้ำตอน Re-render)
+  const previousIssuesRef = useRef<any[]>([]);
 
   useFocusEffect(
     useCallback(() => {
@@ -23,14 +25,44 @@ export default function UserIssueHomeScreen({ navigation }: any) {
     }, [isAuthenticated])
   );
 
-  // Helper สำหรับนับจำนวนงาน
+  // ✅ 2. ระบบตรวจสอบสถานะงานเพื่อแจ้งเตือน
+  useEffect(() => {
+    if (data?.result && isAuthenticated) {
+      const currentIssues = data.result;
+
+      // ตรวจสอบงานที่เปลี่ยนสถานะจากเดิม
+      currentIssues.forEach((issue: any) => {
+        const prevIssue = previousIssuesRef.current.find((p) => p.id === issue.id);
+        
+        // ถ้าสถานะเปลี่ยนเป็น Completed หรือ Cancelled/Rejected
+        if (prevIssue && prevIssue.status !== issue.status) {
+          if (issue.status === 'Completed') {
+            Alert.alert(
+              '🎉 งานซ่อมเสร็จสิ้นแล้ว!',
+              `รายการ "${issue.title}" ได้รับการซ่อมแซมเรียบร้อย กรุณาตรวจสอบและให้คะแนนความพึงพอใจ`,
+              [{ text: 'ตกลง', onPress: () => navigateToList('ประวัติการซ่อม', ['Completed']) }]
+            );
+          } else if (issue.status === 'Cancelled' || issue.status === 'Rejected') {
+            Alert.alert(
+              '⚠️ รายการแจ้งซ่อมถูกยกเลิก',
+              `รายการ "${issue.title}" ถูกยกเลิกหรือปฏิเสธการดำเนินการ`,
+              [{ text: 'ดูรายละเอียด', onPress: () => navigateToList('รายการที่ถูกยกเลิก', ['Cancelled', 'Rejected']) }]
+            );
+          }
+        }
+      });
+
+      // อัปเดตค่า Ref เป็นข้อมูลปัจจุบัน
+      previousIssuesRef.current = currentIssues;
+    }
+  }, [data, isAuthenticated]);
+
   const countIssues = (statuses: string[]) => {
       return data?.result?.filter((item: any) => statuses.includes(item.status)).length || 0;
   };
 
   const handleCreatePress = () => navigation.navigate('IssueCreateScreen');
   
-  // ฟังก์ชันไปหน้า List พร้อมส่ง filter
   const navigateToList = (title: string, statuses: string[]) => {
       navigation.navigate('UserIssueListScreen', { 
           title: title, 
@@ -75,14 +107,11 @@ export default function UserIssueHomeScreen({ navigation }: any) {
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
       <SafeAreaView style={{flex: 1}}>
         <ScrollView contentContainerStyle={{ padding: 20 }}>
-            
-            {/* Header */}
             <View style={styles.header}>
-                <Text style={styles.greeting}>สวัสดีคูณ {userData?.firstName || 'ผู้ใช้งาน'}</Text>
+                <Text style={styles.greeting}>สวัสดีคุณ {userData?.firstName || 'ผู้ใช้งาน'}</Text>
                 <Text style={styles.subGreeting}>ต้องการความช่วยเหลือด้านไหนครับ</Text>
             </View>
 
-            {/* 1. ปุ่มแจ้งซ่อมใหม่ (เด่นที่สุด) */}
             <TouchableOpacity style={styles.createButton} onPress={handleCreatePress}>
                 <View style={styles.createIconCircle}>
                     <Ionicons name="add" size={32} color="#fff" />
@@ -95,36 +124,32 @@ export default function UserIssueHomeScreen({ navigation }: any) {
 
             <Text style={styles.sectionTitle}>รายการของคุณ</Text>
 
-            {/* 2. รายการแจ้งซ่อมทั้งหมด (Active) */}
             <MenuButton 
                 title="กำลังดำเนินการ"
-                subTitle="Pending, Assigned, InProgress"
+                subTitle="อยู่ระหว่างดำเนินการแก้ไข"
                 color="#FF9800"
                 count={countIssues(['Pending', 'Assigned', 'InProgress'])}
                 icon={<MaterialIcons name="pending-actions" size={28} color="#FF9800" />}
                 onPress={() => navigateToList('กำลังดำเนินการ', ['Pending', 'Assigned', 'InProgress'])}
             />
 
-            {/* 3. ประวัติ (History) */}
             <MenuButton 
                 title="ประวัติการซ่อม"
-                subTitle="Completed"
+                subTitle="งานที่ดำเนินการเสร็จสิ้น"
                 color="#4CAF50"
                 count={countIssues(['Completed'])}
                 icon={<MaterialIcons name="history" size={28} color="#4CAF50" />}
                 onPress={() => navigateToList('ประวัติการซ่อม', ['Completed'])}
             />
 
-            {/* 4. ที่ถูกปฏิเสธ (Rejected) */}
             <MenuButton 
                 title="ถูกปฏิเสธ / ยกเลิก"
-                subTitle="Cancelled, Rejected"
+                subTitle="รายการที่ไม่ผ่านการอนุมัติหรือถูกยกเลิก"
                 color="#F44336"
                 count={countIssues(['Cancelled', 'Rejected'])}
                 icon={<MaterialIcons name="cancel-presentation" size={28} color="#F44336" />}
                 onPress={() => navigateToList('รายการที่ถูกยกเลิก', ['Cancelled', 'Rejected'])}
             />
-
         </ScrollView>
       </SafeAreaView>
     </View>
@@ -134,17 +159,14 @@ export default function UserIssueHomeScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F7FA' },
   centerContent: { justifyContent: 'center', alignItems: 'center' },
-  
   header: { marginBottom: 25 },
   greeting: { fontSize: 22, fontWeight: 'bold', color: '#333' },
   subGreeting: { fontSize: 14, color: '#666', marginTop: 5 },
-
-  // Create Button Style
   createButton: {
     backgroundColor: '#007AFF', borderRadius: 16, padding: 20,
     flexDirection: 'row', alignItems: 'center', marginBottom: 30,
-    shadowColor: '#007AFF', shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3, shadowRadius: 8, elevation: 5,
+    elevation: 5, shadowColor: '#007AFF', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3, shadowRadius: 8,
   },
   createIconCircle: {
     width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.2)', 
@@ -152,26 +174,19 @@ const styles = StyleSheet.create({
   },
   createBtnText: { color: '#fff', fontSize: 20, fontWeight: 'bold' },
   createBtnSubText: { color: 'rgba(255,255,255,0.9)', fontSize: 13 },
-
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#444', marginBottom: 15, marginLeft: 5 },
-
-  // Menu Card Style
   menuCard: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: '#fff', padding: 15, borderRadius: 12, marginBottom: 15,
-    borderLeftWidth: 5,
-    shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, elevation: 2
+    borderLeftWidth: 5, elevation: 2,
   },
   iconBox: { width: 50, height: 50, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
   textContainer: { flex: 1, marginLeft: 15 },
   menuTitle: { fontSize: 16, fontWeight: 'bold', color: '#333' },
   menuSub: { fontSize: 12, color: '#888', marginTop: 2 },
-  
   rightContainer: { flexDirection: 'row', alignItems: 'center' },
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, marginRight: 10 },
   badgeText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
-
-  // Auth Styles
   errorText: { fontSize: 16, color: '#666', marginVertical: 20 },
   loginBtn: { backgroundColor: '#007AFF', paddingHorizontal: 30, paddingVertical: 12, borderRadius: 25 },
   loginBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 16 }

@@ -11,6 +11,7 @@ import { Dropdown } from 'react-native-element-dropdown';
 import { useGetAllIssuesQuery } from '../../redux/apis/issueApi'; 
 import { useGetIssueCategoriesQuery } from '../../redux/apis/issueCategoryApi'; 
 import { useGetRatingsByIssueIdQuery } from '../../redux/apis/ratingApi';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 // --- รายการเดือนสำหรับ Dropdown ---
 const MONTH_OPTIONS = [
@@ -131,6 +132,7 @@ export default function AdminIssueListScreen() {
   );
 
   return (
+    <SafeAreaView style={styles.container}>
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       
@@ -207,6 +209,7 @@ export default function AdminIssueListScreen() {
         />
       )}
     </View>
+    </SafeAreaView>
   );
 }
 

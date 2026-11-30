@@ -59,6 +59,14 @@ IssueUpdateListScreen: {
   IssueUpdateDetailScreen: { id: number }; // ✅ เพิ่มบรรทัดนี้
 
   AdminReportScreen: undefined;
-  TechnicianDetailReport: { technicianId: string }; // เพิ่มหน้ารายงานของช่าง
-  
+  // ✅ 1. เพิ่มหน้าศูนย์รวมการแจ้งเตือน
+  NotificationScreen: undefined; 
+
+  // ✅ 2. เพิ่มพารามิเตอร์ให้หน้ารายงานช่าง (เพื่อให้รับวันที่จากหน้า Report หลักได้)
+  TechnicianDetailReport: { 
+    technicianId: string ; 
+    techName: string; 
+    startDate: string; 
+    endDate: string; 
+  };
 };

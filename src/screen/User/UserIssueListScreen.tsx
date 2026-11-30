@@ -13,6 +13,10 @@ import { useGetMyIssuesQuery, useDeleteIssueMutation } from '../../redux/apis/is
 import { useGetIssueCategoriesQuery } from '../../redux/apis/issueCategoryApi'; 
 import IssueCard from '../../components/issue/IssueCard';
 
+// ✅ นำเข้า Notification Context และ Header Icon
+import { useNotification } from '../../components/NotificationContext'; // 👈 ตรวจสอบ Path ให้ตรงกับโปรเจกต์คุณ
+import { NotificationHeaderIcon } from '../../components/NotificationHeaderIcon'; 
+
 // --- ตัวเลือกเดือน ---
 const MONTH_OPTIONS = [
     { label: 'ทุกเดือน', value: 'All' },
@@ -28,6 +32,9 @@ export default function UserIssueListScreen() {
     const navigation = useNavigation<any>();
     const route = useRoute<any>();
     const { filterStatus = [], title = 'รายการแจ้งซ่อม' } = route.params || {};
+
+    // ✅ เรียกใช้ระบบแจ้งเตือน
+    const { setHasNewNotification } = useNotification(); 
 
     const userData = useSelector((state: RootState) => state.userAuthStore);
     const isAuthenticated = !!(userData && userData.id);
@@ -45,11 +52,15 @@ export default function UserIssueListScreen() {
 
     useFocusEffect(
         useCallback(() => {
-            if (isAuthenticated) refetch();
+            if (isAuthenticated) {
+                refetch();
+                // 🔴 เมื่อเข้ามาหน้านี้แล้ว ให้เคลียร์จุดแจ้งเตือนสีแดงออกทันที
+                setHasNewNotification(false); 
+            }
         }, [isAuthenticated])
     );
 
-    // ✅ สร้างปีอัตโนมัติ
+    // ✅ สร้างปีอัตโนมัติจากข้อมูลจริงในระบบ
     const yearOptions = useMemo(() => {
         const base = [{ label: 'ทุกปี', value: 'All' }];
         const currentYear = new Date().getFullYear();
@@ -67,7 +78,8 @@ export default function UserIssueListScreen() {
 
     const statusDropdownData = useMemo(() => {
         const baseOptions = [{ label: 'ทุกสถานะ', value: 'All' }];
-        const specificOptions = filterStatus.map((s: string) => ({ label: s, value: s }));
+        // หาก filterStatus มาจากหน้า Home เป็น 'All' จะไม่นำมากรองเพิ่ม
+        const specificOptions = filterStatus.includes('All') ? [] : filterStatus.map((s: string) => ({ label: s, value: s }));
         return [...baseOptions, ...specificOptions];
     }, [filterStatus]);
 
@@ -80,15 +92,21 @@ export default function UserIssueListScreen() {
         return baseOptions;
     }, [categoryData]);
 
+    // ✅ Logic การกรองข้อมูลแบบละเอียด
     const filteredIssues = useMemo(() => {
         if (!issuesData?.result) return [];
         return issuesData.result.filter((item: any) => {
             const itemDate = new Date(item.createdAt);
-            const matchesBaseScope = filterStatus.includes(item.status);
+            
+            // 1. กรองตามขอบเขตสถานะจากหน้าก่อนหน้า
+            const matchesBaseScope = filterStatus.includes('All') || filterStatus.includes(item.status);
+            
+            // 2. กรองตามที่ผู้ใช้เลือกใน Dropdowns
             const matchesUserStatus = selectedStatus === 'All' || item.status === selectedStatus;
             const matchesUserCategory = selectedCategory === 'All' || item.categoryName === selectedCategory;
             const matchesMonth = selectedMonth === 'All' || itemDate.getMonth().toString() === selectedMonth;
             const matchesYear = selectedYear === 'All' || itemDate.getFullYear().toString() === selectedYear;
+
             return matchesBaseScope && matchesUserStatus && matchesUserCategory && matchesMonth && matchesYear;
         });
     }, [issuesData, filterStatus, selectedStatus, selectedCategory, selectedMonth, selectedYear]);
@@ -97,15 +115,21 @@ export default function UserIssueListScreen() {
 
     return (
         <View style={styles.container}>
+            {/* --- Header --- */}
             <SafeAreaView edges={['top']} style={styles.header}>
-                <TouchableOpacity onPress={() => navigation.goBack()}><Ionicons name="arrow-back" size={24} color="#333" /></TouchableOpacity>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+                    <Ionicons name="arrow-back" size={24} color="#333" />
+                </TouchableOpacity>
+                
                 <Text style={styles.headerTitle}>{title}</Text>
-                <View style={{width: 24}} /> 
+                
+                {/* 🔔 ไอคอนแจ้งเตือนพร้อมจุดแดง */}
+                <NotificationHeaderIcon navigation={navigation} /> 
             </SafeAreaView>
 
+            {/* --- Filter Section --- */}
             <View style={styles.filterSection}>
                 <View style={styles.filterRow}>
-                    {/* ✅ ระบุ Type (v: string) เพื่อแก้ Error */}
                     <DropdownItem label="เดือน" data={MONTH_OPTIONS} value={selectedMonth} onChange={(v: string) => setSelectedMonth(v)} icon="calendar-today" />
                     <DropdownItem label="ปี พ.ศ." data={yearOptions} value={selectedYear} onChange={(v: string) => setSelectedYear(v)} icon="event" />
                 </View>
@@ -115,6 +139,7 @@ export default function UserIssueListScreen() {
                 </View>
             </View>
 
+            {/* --- List Area --- */}
             <FlatList
                 data={filteredIssues}
                 keyExtractor={(item: any) => item.id.toString()}
@@ -123,15 +148,22 @@ export default function UserIssueListScreen() {
                         item={item} 
                         onPress={() => navigation.navigate('IssueDetailScreen', { id: item.id })} 
                         onEdit={() => navigation.navigate('IssueCreateScreen', { issueId: item.id })}
-                        onDelete={() => {}}
+                        onDelete={() => {}} // สามารถเพิ่มฟังก์ชันลบตรงนี้ได้
                     />
                 )}
                 contentContainerStyle={{ padding: 20, paddingTop: 10 }}
+                ListEmptyComponent={
+                    <View style={styles.emptyContainer}>
+                        <Ionicons name="folder-open-outline" size={60} color="#ccc" />
+                        <Text style={styles.emptyText}>ไม่พบรายการที่ตรงตามเงื่อนไข</Text>
+                    </View>
+                }
             />
         </View>
     );
 }
 
+// ✅ Sub-Component สำหรับ Dropdown
 const DropdownItem = ({ label, data, value, onChange, icon }: any) => (
     <View style={{ flex: 1, marginHorizontal: 4 }}>
         <Text style={styles.label}>{label}</Text>
@@ -144,7 +176,6 @@ const DropdownItem = ({ label, data, value, onChange, icon }: any) => (
             labelField="label"
             valueField="value"
             value={value}
-            // ✅ แก้ไขตรงนี้เพื่อความปลอดภัย
             onChange={(item) => onChange(item.value)}
             renderLeftIcon={() => <MaterialIcons style={styles.icon} color="gray" name={icon} size={16} />}
         />
@@ -153,13 +184,31 @@ const DropdownItem = ({ label, data, value, onChange, icon }: any) => (
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f5f7fa' },
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 15, backgroundColor: '#fff', elevation: 2 },
-    headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
+    header: { 
+        flexDirection: 'row', 
+        alignItems: 'center', 
+        justifyContent: 'space-between', 
+        paddingHorizontal: 15, 
+        paddingVertical: 10, 
+        backgroundColor: '#fff', 
+        elevation: 2 
+    },
+    backBtn: { padding: 5 },
+    headerTitle: { fontSize: 17, fontWeight: 'bold', color: '#333' },
     filterSection: { padding: 12, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#eee' },
     filterRow: { flexDirection: 'row', justifyContent: 'space-between' },
     label: { fontSize: 11, color: '#666', marginBottom: 4, fontWeight: 'bold' },
-    dropdown: { height: 40, borderColor: '#e0e0e0', borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, backgroundColor: '#fafafa' },
+    dropdown: { 
+        height: 38, 
+        borderColor: '#e0e0e0', 
+        borderWidth: 1, 
+        borderRadius: 8, 
+        paddingHorizontal: 8, 
+        backgroundColor: '#fafafa' 
+    },
     icon: { marginRight: 5 },
     placeholderStyle: { fontSize: 12, color: '#999' },
     selectedTextStyle: { fontSize: 12, color: '#333' },
+    emptyContainer: { alignItems: 'center', marginTop: 80 },
+    emptyText: { color: '#888', marginTop: 10, fontSize: 15 },
 });
